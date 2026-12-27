@@ -18,10 +18,10 @@ import (
 	"strconv"
 	"strings"
 
-	"vsollama/internal/config"
-	"vsollama/internal/engine"
-	"vsollama/internal/hub"
-	"vsollama/internal/hw"
+	"hub-ia/internal/config"
+	"hub-ia/internal/engine"
+	"hub-ia/internal/hub"
+	"hub-ia/internal/hw"
 )
 
 // La voix passe par whisper.cpp, sur le processeur : la carte graphique reste entière
@@ -69,7 +69,7 @@ func (s *Server) voiceState() map[string]any {
 func (s *Server) transcribe(w http.ResponseWriter, r *http.Request) {
 	exe, model := s.voiceFiles(r.URL.Query().Get("fast") != "")
 	if exe == "" || model == "" {
-		s.fail(w, r, 501, "la reconnaissance vocale n'est pas installée : cliquez sur le micro dans la page de VsOllama")
+		s.fail(w, r, 501, "la reconnaissance vocale n'est pas installée : cliquez sur le micro dans la page de Hub-IA")
 		return
 	}
 	mach := s.Reg.Machine()
@@ -111,7 +111,7 @@ func (s *Server) installVoice(w http.ResponseWriter, r *http.Request) {
 	exe, model := s.voiceFiles(false)
 	if exe == "" {
 		if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" {
-			s.fail(w, r, 501, "sur ce système, compilez whisper.cpp et indiquez whisper_server dans vsollama.json")
+			s.fail(w, r, 501, "sur ce système, compilez whisper.cpp et indiquez whisper_server dans hub-ia.json")
 			return
 		}
 		if err := s.fetchWhisper(r.Context()); err != nil {
@@ -158,7 +158,7 @@ func (s *Server) fetchWhisper(ctx context.Context) error {
 	if res.StatusCode != 200 {
 		return fmt.Errorf("GitHub répond %s", res.Status)
 	}
-	tmp, err := os.CreateTemp("", "vsollama-whisper-*.zip")
+	tmp, err := os.CreateTemp("", "hub-ia-whisper-*.zip")
 	if err != nil {
 		return err
 	}

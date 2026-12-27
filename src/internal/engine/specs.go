@@ -19,10 +19,10 @@ import (
 	"sync"
 	"time"
 
-	"vsollama/internal/config"
-	"vsollama/internal/hw"
-	"vsollama/internal/registry"
-	"vsollama/internal/router"
+	"hub-ia/internal/config"
+	"hub-ia/internal/hw"
+	"hub-ia/internal/registry"
+	"hub-ia/internal/router"
 )
 
 // Build traduit une décision de routage en commande.
@@ -302,7 +302,7 @@ func words(b []byte) (out []byte) {
 // stopColibri dépose la demande d'arrêt que « coli serve » surveille : il vide sa
 // file, sauvegarde la carte de chaleur des experts et le cache KV, puis sort.
 func stopColibri(port int, tmp string) {
-	os.WriteFile(filepath.Join(tmp, fmt.Sprintf("coli-serve-%d.stop", port)), []byte("vsollama\n"), 0o600)
+	os.WriteFile(filepath.Join(tmp, fmt.Sprintf("coli-serve-%d.stop", port)), []byte("hub-ia\n"), 0o600)
 }
 
 // llamaEnv reproduit ce que fait Ollama (llm/llama_server.go, SetupLlamaServerCommandEnv) :

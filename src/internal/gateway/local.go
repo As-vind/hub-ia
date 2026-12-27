@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"vsollama/internal/hw"
+	"hub-ia/internal/hw"
 )
 
 // Un navigateur donne le nom et la taille d'un fichier déposé, jamais son emplacement.
-// VsOllama le retrouve sur le disque et l'utilise là où il est ; copier 200 Go à travers
+// Hub-IA le retrouve sur le disque et l'utilise là où il est ; copier 200 Go à travers
 // le navigateur n'est que le dernier recours.
 
 type locateRequest struct {

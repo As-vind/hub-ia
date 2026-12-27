@@ -1,4 +1,4 @@
-// vsollama : un dossier de modèles, un port, le bon moteur.
+// hub-ia : un dossier de modèles, un port, le bon moteur.
 package main
 
 import (
@@ -16,18 +16,18 @@ import (
 	"syscall"
 	"time"
 
-	"vsollama/internal/agent"
-	"vsollama/internal/chat"
-	"vsollama/internal/colibri"
-	"vsollama/internal/config"
-	"vsollama/internal/engine"
-	"vsollama/internal/gateway"
-	"vsollama/internal/hub"
-	"vsollama/internal/hw"
-	"vsollama/internal/pack"
-	"vsollama/internal/registry"
-	"vsollama/internal/savoir"
-	"vsollama/internal/web"
+	"hub-ia/internal/agent"
+	"hub-ia/internal/chat"
+	"hub-ia/internal/colibri"
+	"hub-ia/internal/config"
+	"hub-ia/internal/engine"
+	"hub-ia/internal/gateway"
+	"hub-ia/internal/hub"
+	"hub-ia/internal/hw"
+	"hub-ia/internal/pack"
+	"hub-ia/internal/registry"
+	"hub-ia/internal/savoir"
+	"hub-ia/internal/web"
 )
 
 const version = "1.0.1"
@@ -45,9 +45,9 @@ func main() {
 
 func run() error {
 	exe, _ := os.Executable()
-	cfgPath := flag.String("config", filepath.Join(filepath.Dir(exe), "vsollama.json"), "fichier de configuration")
+	cfgPath := flag.String("config", filepath.Join(filepath.Dir(exe), "hub-ia.json"), "fichier de configuration")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage : vsollama [-config fichier] [serve | scan]\n  serve  surveille le dossier et ouvre l'API et la page web (par défaut)\n  scan   affiche les modèles et le moteur choisi, puis quitte")
+		fmt.Fprintln(os.Stderr, "usage : hub-ia [-config fichier] [serve | scan]\n  serve  surveille le dossier et ouvre l'API et la page web (par défaut)\n  scan   affiche les modèles et le moteur choisi, puis quitte")
 	}
 	flag.Parse()
 	cmd := flag.Arg(0)
@@ -64,7 +64,7 @@ func run() error {
 	}
 	times, _ := cfg.Durations() // déjà validé par Resolve
 
-	fmt.Printf("VsOllama %s : examen du PC et des moteurs...\n", version)
+	fmt.Printf("Hub-IA %s : examen du PC et des moteurs...\n", version)
 	mach := hw.Detect()
 	if cfg.RAMGB > 0 {
 		mach.RAM, mach.Forced = uint64(cfg.RAMGB*hw.GB), true

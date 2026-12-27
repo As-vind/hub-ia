@@ -1,9 +1,9 @@
 package agent
 
 import (
+	"hub-ia/internal/web"
 	"strings"
 	"testing"
-	"vsollama/internal/web"
 )
 
 func mk(t *testing.T) *Agent {

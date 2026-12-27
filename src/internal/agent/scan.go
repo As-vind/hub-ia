@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Les outils réseau utilisent le scanner natif de VsOllama (netscan.go) : rien à installer, tout
+// Les outils réseau utilisent le scanner natif de Hub-IA (netscan.go) : rien à installer, tout
 // est dans le binaire. On n'agit que sur des adresses déclarées, et jamais de façon destructive.
 
 func (a *Agent) planScan(s Settings, target, what, ports string) (*Action, error) {

@@ -18,7 +18,7 @@ var (
 // « powercfg /requests »). Fermer le capot ou choisir « Mettre en veille » suspend
 // quand même le PC : le calcul reprend alors là où il en était au réveil.
 func keepAwake() func() {
-	why, _ := windows.UTF16PtrFromString("VsOllama : un modèle travaille")
+	why, _ := windows.UTF16PtrFromString("Hub-IA : un modèle travaille")
 	reason := struct {
 		version, flags uint32
 		text           *uint16

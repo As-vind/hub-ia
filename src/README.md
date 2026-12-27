@@ -1,22 +1,22 @@
-# VsOllama 1.0 (V1)
+# Hub-IA 1.0 (V1)
 
-Un dossier de modèles, un port, le bon moteur. VsOllama examine le PC (carte graphique,
+Un dossier de modèles, un port, le bon moteur. Hub-IA examine le PC (carte graphique,
 RAM, processeur, SSD), lit l'en-tête de chaque modèle et choisit seul où le mettre et avec
 quel moteur : `llama-server` (llama.cpp) ou colibrì pour les très gros MoE.
 
 ## Démarrer sous Windows
 
-1. Décompresser le zip dans un dossier à vous, par exemple `C:\VsOllama` (pas « Program Files »,
+1. Décompresser le zip dans un dossier à vous, par exemple `C:\Hub-IA` (pas « Program Files »,
    où Windows interdit d'ajouter des fichiers). llama.cpp, colibrì et Python sont dedans.
-2. Quitter Ollama, qui occupe le port 11434, puis lancer `vsollama.exe`.
+2. Quitter Ollama, qui occupe le port 11434, puis lancer `hub-ia.exe`.
 3. Ouvrir http://127.0.0.1:11434/, puis « Modèles », « Adaptés à mon PC ».
 
-Avec une carte NVIDIA, VsOllama télécharge une seule fois son moteur CUDA (750 à 900 Mo, sur la
+Avec une carte NVIDIA, Hub-IA télécharge une seule fois son moteur CUDA (750 à 900 Mo, sur la
 page officielle de llama.cpp et de colibrì, contrôlé par empreinte). L'avancement s'affiche dans
 « Mon PC » ; une coupure est reprise. En attendant, et pour toujours avec une carte AMD ou Intel,
 la carte passe par Vulkan, déjà dans le zip.
 
-Pour mettre à jour, décompresser le nouveau zip par-dessus l'ancien, VsOllama fermé : modèles,
+Pour mettre à jour, décompresser le nouveau zip par-dessus l'ancien, Hub-IA fermé : modèles,
 conversations et configuration restent.
 
 ## Carte NVIDIA : quel moteur
@@ -32,7 +32,7 @@ colibrì reçoit aussi sa version CUDA (93 Mo) à partir des RTX 30 ; en dessous
 
 Sans Internet, déposer dans `engines`, sans les décompresser, les zip officiels
 `cudart-llama-bin-win-cuda-13.5-x64.zip`, `llama-b13665-bin-win-cuda-13.5-x64.zip` et
-`colibri-v2.4.0-windows-x86_64-cuda.zip` : VsOllama les vérifie et les installe au démarrage.
+`colibri-v2.4.0-windows-x86_64-cuda.zip` : Hub-IA les vérifie et les installe au démarrage.
 
 ## Plusieurs cartes graphiques
 
@@ -56,11 +56,11 @@ llama.cpp et n'existe pas pour toutes les familles de modèles ; s'il échoue ou
 quoi pendant l'essai, il est écarté. colibrì utilise toutes les cartes RTX 30 et plus récentes
 avec CUDA, deux cartes au plus avec Vulkan.
 
-`"gpus_gb": [12, 12]` simule des cartes, pour voir ce que VsOllama ferait.
+`"gpus_gb": [12, 12]` simule des cartes, pour voir ce que Hub-IA ferait.
 
 ## Un modèle plus gros que la mémoire
 
-VsOllama garde sur la carte graphique, puis en RAM, tout ce qui tient. Le reste est lu sur le SSD juste avant de servir, pendant que le processeur calcule. Le calcul est le même : aucune perte de qualité.
+Hub-IA garde sur la carte graphique, puis en RAM, tout ce qui tient. Le reste est lu sur le SSD juste avant de servir, pendant que le processeur calcule. Le calcul est le même : aucune perte de qualité.
 
 - **MoE que colibrì sait lire** : colibrì, qui ne lit que les experts utiles.
 - **Tous les autres** (27B ou 70B dense, MoE inconnu de colibrì) : le module `engines/llama.cpp/flux`, ajouté à llama.cpp sans le modifier. Source et essai : `src/flux`.
@@ -91,7 +91,7 @@ Ces réglages ne touchent pas les applications qui passent par l'API.
 
 ## Longues conversations
 
-- Tout est relu en entier tant que cela tient. Au-delà, VsOllama agrandit d'abord la mémoire de la conversation, si le PC le permet sans ralentir le modèle (sauf si `context` est fixé dans la configuration).
+- Tout est relu en entier tant que cela tient. Au-delà, Hub-IA agrandit d'abord la mémoire de la conversation, si le PC le permet sans ralentir le modèle (sauf si `context` est fixé dans la configuration).
 - S'il faut encore de la place, les anciens messages sont synthétisés pour le modèle : seul le superflu est enlevé. Chaque synthèse est comparée à l'original. Une ligne avec un chiffre ou un nom inconnu est retirée ; une phrase dont un chiffre ou un nom manque est remise mot pour mot. Le modèle reçoit aussi les passages d'origine utiles à la question.
 - La page indique ce qui a été relu. Le texte complet reste affiché et enregistré. Ce contrôle porte surtout sur les chiffres, les noms et les réserves : une nuance peut lui échapper, d'où les passages d'origine. Sous 3 tokens par seconde, pas de synthèse, seulement ces passages.
 - À l'arrêt normal d'un modèle, llama.cpp écrit l'état des conversations de plus de 1 024 tokens sur le SSD (`data/etats`, 8 Go au plus, seulement si 30 Go sont libres), y compris celles reçues par l'API : pas de relecture après un redémarrage. Un arrêt brutal ne garde rien. Supprimer une conversation efface ces états, et le modèle en marche n'écrira pas les siens. Fonction encore expérimentale dans llama.cpp.
@@ -118,13 +118,13 @@ Garde-fous, dans le code et non dans le modèle :
 
 La recherche de failles est **locale** : le scanner intégré reconnaît un jeu de failles connues d'après la version, et vous pouvez apporter un advisory (collé ou par son adresse) que l'agent lit puis vérifie sur vos machines.
 
-Tout est dans le binaire : le scanner réseau et le SSH sont écrits en Go et compilés dans VsOllama. Rien à installer à part. Le test de mots de passe faibles couvre ssh et ftp.
+Tout est dans le binaire : le scanner réseau et le SSH sont écrits en Go et compilés dans Hub-IA. Rien à installer à part. Le test de mots de passe faibles couvre ssh et ftp.
 
 **N'utilisez le mode agent que sur un réseau et des machines que vous avez le droit de tester.** Un scan de votre IP publique depuis la maison voit souvent votre box, pas toute la surface vue d'Internet ; un vrai test externe demande un point de départ hors de chez vous.
 
 ## Base de connaissances (« Savoir »)
 
-VsOllama garde une base de connaissances **locale**, sur votre PC, **séparée des conversations**. Supprimer une conversation n'efface pas ce qui est rangé ici.
+Hub-IA garde une base de connaissances **locale**, sur votre PC, **séparée des conversations**. Supprimer une conversation n'efface pas ce qui est rangé ici.
 
 - Les **scans** et les **recherches** y sont rangés tout seuls, et restent consultables plus tard.
 - Les **conversations** y sont gardées si vous les mettez en favori (« à garder »). Vous pouvez aussi cocher « Garder aussi une copie de chaque conversation » pour toutes les conserver, même après suppression.
@@ -141,7 +141,7 @@ En mode agent, le modèle peut **chercher sur Internet** (outil « recherche »)
 
 Placez dans `models` (ou le dossier `models_dir` de la configuration) les modèles déjà
 téléchargés, dans des sous-dossiers si vous voulez. Ils apparaissent seuls et servent sans
-connexion, même s'ils disparaissent un jour d'Internet. VsOllama ne les modifie pas ; seul
+connexion, même s'ils disparaissent un jour d'Internet. Hub-IA ne les modifie pas ; seul
 « Supprimer du disque », confirmé par un second clic, les efface.
 
 ## Ce que fait la page
@@ -152,7 +152,7 @@ connexion, même s'ils disparaissent un jour d'Internet. VsOllama ne les modifie
   calcul ou une analyse difficile.
 - Photos (modèles avec vision), sons et micro transcrits par whisper.cpp, fichiers texte.
 - « Écouter » lit une réponse en français, phrase par phrase, même pendant qu'elle s'écrit.
-- « Parler » ouvre une conversation à voix haute : VsOllama écoute, transcrit après 1,2 s de
+- « Parler » ouvre une conversation à voix haute : Hub-IA écoute, transcrit après 1,2 s de
   silence, lit la réponse, puis écoute de nouveau. « Interrompre » ou Échap redonne la parole.
 - Recherche automatique sur Internet quand la question le demande, avec les sources (voir plus bas).
 - Modèles : recherche Hugging Face avec avis avant téléchargement, reprise après coupure.
@@ -162,7 +162,7 @@ connexion, même s'ils disparaissent un jour d'Internet. VsOllama ne les modifie
 ## Internet
 
 Avant de répondre, le modèle décide en une ligne si la question a besoin d'Internet (actualité,
-météo, prix, horaires, fait peu connu). Si oui, VsOllama cherche, donne quelques extraits au
+météo, prix, horaires, fait peu connu). Si oui, Hub-IA cherche, donne quelques extraits au
 modèle et affiche les mots cherchés et les pages utilisées. Une adresse écrite dans la question
 est lue directement ; « cherche sur Internet » force la recherche.
 
@@ -196,7 +196,7 @@ le premier met plus de 5 s sur ce PC.
 
 ## Formats de modèles
 
-| Format | Dans VsOllama |
+| Format | Dans Hub-IA |
 |---|---|
 | GGUF | oui, format conseillé : carte graphique, processeur et RAM ensemble |
 | safetensors (dossier Hugging Face) | oui avec colibrì pour les familles qu'il connaît, sinon avec Transformers |
@@ -213,7 +213,7 @@ version GGUF ».
 ## Réglage automatique
 
 Aucun réglage n'est le plus rapide sur tous les PC. Quand le modèle chargé ne sert plus
-depuis 90 s, VsOllama essaie les autres (cache d'experts, prédiction de tokens, partage avec
+depuis 90 s, Hub-IA essaie les autres (cache d'experts, prédiction de tokens, partage avec
 le processeur, calcul en parallèle sur plusieurs cartes, colibrì) sur la même question et garde le meilleur. Toute demande interrompt
 l'essai. `"auto_tune": false` l'arrête ; le bouton « Chercher le réglage le plus rapide » le lance.
 
@@ -229,7 +229,7 @@ Il est détecté au démarrage. Le modèle doit tenir en mémoire, sans quantifi
 
 ## Configuration
 
-`vsollama.json` à côté de l'exécutable, entièrement facultatif. Voir `vsollama.exemple.json`
+`hub-ia.json` à côté de l'exécutable, entièrement facultatif. Voir `hub-ia.exemple.json`
 et `src/internal/config/config.go`.
 
 ## Mesures
@@ -261,7 +261,7 @@ toutes les 10 s ; une application qui demande une réponse sans flux garde son p
 
 ## Mémoire occupée par d'autres applications
 
-Avant chaque chargement, VsOllama relit la RAM libre. Si le modèle tiendrait sur ce PC mais
+Avant chaque chargement, Hub-IA relit la RAM libre. Si le modèle tiendrait sur ce PC mais
 pas maintenant, il passe en « mémoire par séquences » (le surplus est lu d'avance sur le SSD)
 au lieu de laisser Windows paginer, et la conversation dit combien de Go il manque. La RAM du
 modèle déjà chargé compte comme libre, puisqu'il s'arrête avant le suivant.
@@ -276,5 +276,5 @@ modèle déjà chargé compte comme libre, puisqu'il s'arrête avant le suivant.
 
 ## Construire et tester
 
-    go build ./cmd/vsollama
+    go build ./cmd/hub-ia
     go test ./...

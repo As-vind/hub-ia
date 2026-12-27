@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"vsollama/internal/web"
+	"hub-ia/internal/web"
 )
 
 // Les outils web passent par le service de recherche (paquet web) : c'est lui qui va chercher

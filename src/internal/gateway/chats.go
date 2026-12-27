@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"vsollama/internal/chat"
-	"vsollama/internal/engine"
-	"vsollama/internal/router"
+	"hub-ia/internal/chat"
+	"hub-ia/internal/engine"
+	"hub-ia/internal/router"
 )
 
 var ok = map[string]bool{"ok": true}

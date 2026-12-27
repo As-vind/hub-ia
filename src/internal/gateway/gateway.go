@@ -23,16 +23,16 @@ import (
 	"sync"
 	"time"
 
-	"vsollama/internal/agent"
-	"vsollama/internal/chat"
-	"vsollama/internal/config"
-	"vsollama/internal/engine"
-	"vsollama/internal/hub"
-	"vsollama/internal/pack"
-	"vsollama/internal/registry"
-	"vsollama/internal/router"
-	"vsollama/internal/savoir"
-	"vsollama/internal/web"
+	"hub-ia/internal/agent"
+	"hub-ia/internal/chat"
+	"hub-ia/internal/config"
+	"hub-ia/internal/engine"
+	"hub-ia/internal/hub"
+	"hub-ia/internal/pack"
+	"hub-ia/internal/registry"
+	"hub-ia/internal/router"
+	"hub-ia/internal/savoir"
+	"hub-ia/internal/web"
 )
 
 //go:embed ui
@@ -124,7 +124,7 @@ func (s *Server) Handler() http.Handler {
 	s.agentRoutes(m)
 	s.savoirRoutes(m)
 	m.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		s.fail(w, r, 501, r.Method+" "+r.URL.Path+" n'est pas géré par cette version de VsOllama")
+		s.fail(w, r, 501, r.Method+" "+r.URL.Path+" n'est pas géré par cette version de Hub-IA")
 	})
 	return guard(m)
 }
@@ -570,7 +570,7 @@ func (s *Server) load(w http.ResponseWriter, r *http.Request) {
 func Listen(addr string) (net.Listener, error) {
 	l, err := net.Listen("tcp", addr)
 	if err != nil {
-		return nil, fmt.Errorf("%w\nLe port de %s est sans doute pris par Ollama. Quittez Ollama (icône près de l'horloge), ou changez « listen » dans vsollama.json", err, addr)
+		return nil, fmt.Errorf("%w\nLe port de %s est sans doute pris par Ollama. Quittez Ollama (icône près de l'horloge), ou changez « listen » dans hub-ia.json", err, addr)
 	}
 	return l, nil
 }

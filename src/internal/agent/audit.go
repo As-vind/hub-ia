@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-// Modules d'audit natifs de VsOllama, écrits en Go : rien à installer, tout est dans le binaire.
+// Modules d'audit natifs de Hub-IA, écrits en Go : rien à installer, tout est dans le binaire.
 // Deux outils de test supplémentaires, non destructifs (ouverture de connexion et requêtes GET
 // seulement, aucune écriture, aucune charge d'exploitation) :
 //   - tlsAudit : qualité du chiffrement TLS/SSL (protocoles anciens, certificat, expiration).
@@ -279,7 +279,7 @@ func webGet(ctx context.Context, cl *http.Client, url string) (*http.Response, s
 	if err != nil {
 		return nil, ""
 	}
-	req.Header.Set("User-Agent", "VsOllama")
+	req.Header.Set("User-Agent", "Hub-IA")
 	res, err := cl.Do(req)
 	if err != nil {
 		return nil, ""

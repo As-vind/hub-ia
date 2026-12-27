@@ -1,6 +1,6 @@
 // Package pack installe les moteurs CUDA de llama.cpp et de colibrì quand une carte
 // NVIDIA est là. Ils pèsent plus de 700 Mo et ne servent à aucune autre carte : le zip de
-// VsOllama contient le moteur Vulkan, qui marche partout, et la suite vient ici, une fois.
+// Hub-IA contient le moteur Vulkan, qui marche partout, et la suite vient ici, une fois.
 package pack
 
 import (
@@ -20,7 +20,7 @@ import (
 	"sync"
 	"time"
 
-	"vsollama/internal/hw"
+	"hub-ia/internal/hw"
 )
 
 // File est une archive officielle, dont la taille et l'empreinte sont fixées ici.
@@ -92,9 +92,9 @@ func Choose(cards []hw.GPU) (b Build, why string) {
 	case driver >= 551.61:
 		return builds["12.4"], ""
 	case driver == 0:
-		return b, "le pilote NVIDIA ne répond pas (nvidia-smi) : installez-le depuis nvidia.com, puis relancez VsOllama"
+		return b, "le pilote NVIDIA ne répond pas (nvidia-smi) : installez-le depuis nvidia.com, puis relancez Hub-IA"
 	}
-	return b, fmt.Sprintf("pilote NVIDIA %.2f trop ancien pour CUDA : prenez le dernier sur nvidia.com, puis relancez VsOllama. En attendant, la carte passe par Vulkan", driver)
+	return b, fmt.Sprintf("pilote NVIDIA %.2f trop ancien pour CUDA : prenez le dernier sur nvidia.com, puis relancez Hub-IA. En attendant, la carte passe par Vulkan", driver)
 }
 
 // State est ce que la page montre.
@@ -107,7 +107,7 @@ type State struct {
 	Error  string `json:"error,omitempty"`
 }
 
-// Installer s'occupe des dossiers livrés avec VsOllama, jamais d'un moteur installé ailleurs.
+// Installer s'occupe des dossiers livrés avec Hub-IA, jamais d'un moteur installé ailleurs.
 type Installer struct {
 	Llama   string // dossier de llama.cpp ; vide : ne pas y toucher
 	Colibri string // dossier de colibrì (Vulkan) ; vide : ne pas y toucher
@@ -247,7 +247,7 @@ func (i *Installer) run(ctx context.Context, steps []step) error {
 			return &finalError{err}
 		}
 		if free := hw.FreeSpace(filepath.Dir(s.dest)); free > 0 && free < uint64(s.Size)*3+1e9 {
-			return &finalError{fmt.Errorf("il faut environ %.0f Go libres sur le disque de VsOllama", float64(s.Size)*3/1e9+1)}
+			return &finalError{fmt.Errorf("il faut environ %.0f Go libres sur le disque de Hub-IA", float64(s.Size)*3/1e9+1)}
 		}
 		file, mine, err := i.fetch(ctx, s.File, func(n int64) { i.set(func(st *State) { st.Done = base + n }) })
 		if err != nil {

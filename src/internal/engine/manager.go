@@ -20,7 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"vsollama/internal/hw"
+	"hub-ia/internal/hw"
 )
 
 // Spec dit comment lancer un moteur ; elle est construite par specs.go.
@@ -382,7 +382,7 @@ func (m *Manager) start(ctx context.Context, s Spec) (*Proc, error) {
 		return nil, err
 	}
 	// Dossier temporaire privé : le fichier d'arrêt de colibrì s'y trouve.
-	if p.tmp, err = os.MkdirTemp("", "vsollama-"); err != nil {
+	if p.tmp, err = os.MkdirTemp("", "hub-ia-"); err != nil {
 		return nil, err
 	}
 	p.cmd = exec.Command(args[0], args[1:]...)

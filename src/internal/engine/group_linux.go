@@ -9,7 +9,7 @@ import (
 	"syscall"
 )
 
-// group : un groupe de processus. Pdeathsig tue le moteur si VsOllama est tué net.
+// group : un groupe de processus. Pdeathsig tue le moteur si Hub-IA est tué net.
 type group struct{ pid int }
 
 func (g *group) start(c *exec.Cmd) error {

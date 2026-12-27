@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"vsollama/internal/chat"
-	"vsollama/internal/engine"
+	"hub-ia/internal/chat"
+	"hub-ia/internal/engine"
 )
 
 // Longues conversations : quand tout ne tient plus dans la mémoire du modèle, il relit les

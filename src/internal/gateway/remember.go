@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"vsollama/internal/chat"
-	"vsollama/internal/savoir"
+	"hub-ia/internal/chat"
+	"hub-ia/internal/savoir"
 )
 
 // remember range dans la base de connaissances locale ce qui mérite d'y revenir, une fois un

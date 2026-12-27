@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"vsollama/internal/hw"
+	"hub-ia/internal/hw"
 )
 
 // Job est un téléchargement. Il est écrit sur le disque : il reprend où il en était

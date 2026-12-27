@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"vsollama/internal/chat"
-	"vsollama/internal/router"
-	"vsollama/internal/web"
+	"hub-ia/internal/chat"
+	"hub-ia/internal/router"
+	"hub-ia/internal/web"
 )
 
 // Le modèle décide lui-même, en une ligne, si la question a besoin d'Internet : n'importe

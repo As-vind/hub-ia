@@ -11,7 +11,7 @@ import (
 	"runtime"
 	"strings"
 
-	"vsollama/internal/engine"
+	"hub-ia/internal/engine"
 )
 
 func mustMatch(p string) *regexp.Regexp { return regexp.MustCompile(p) }

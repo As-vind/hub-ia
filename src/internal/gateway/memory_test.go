@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"vsollama/internal/chat"
-	"vsollama/internal/config"
+	"hub-ia/internal/chat"
+	"hub-ia/internal/config"
 )
 
 // Rien n'est reformulé : chaque passage rendu existe tel quel, le fait demandé y est, et la

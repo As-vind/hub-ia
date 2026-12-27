@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"net/netip"
 
+	"hub-ia/internal/savoir"
+	"hub-ia/internal/web"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -18,8 +20,6 @@ import (
 	"strings"
 	"sync"
 	"unicode"
-	"vsollama/internal/savoir"
-	"vsollama/internal/web"
 )
 
 // Zone est une adresse, une plage ou un nom que la personne déclare pouvoir tester.
@@ -158,7 +158,7 @@ func folderOK(dir, data string) error {
 		return errors.New("choisissez un sous-dossier de travail, pas un disque ni tout votre dossier personnel")
 	}
 	if d, err := filepath.Abs(data); err == nil && (holds(real, d) || holds(d, real)) {
-		return errors.New("ce dossier contient les données de VsOllama")
+		return errors.New("ce dossier contient les données de Hub-IA")
 	}
 	return nil
 }

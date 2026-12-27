@@ -18,8 +18,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"vsollama/internal/engine"
-	"vsollama/internal/router"
+	"hub-ia/internal/engine"
+	"hub-ia/internal/router"
 )
 
 // La lecture à voix haute passe par llama-server, sur le processeur, avec un petit modèle
@@ -95,7 +95,7 @@ func (s *Server) speechState() speechInfo {
 	case s.Cfg.LlamaServer == "":
 		st.Why = "llama.cpp n'est pas installé"
 	case len(list) == 0:
-		st.Why = "la voix n'est pas installée : copiez le dossier engines\\voix du zip de VsOllama à côté de vsollama.exe"
+		st.Why = "la voix n'est pas installée : copiez le dossier engines\\voix du zip de Hub-IA à côté de hub-ia.exe"
 	case !engine.Caps(s.Cfg.LlamaServer, s.Reg.Machine())["--tts-voice"]:
 		st.Why = "cette version de llama.cpp ne sait pas parler : prenez une version récente (b13665 ou plus)"
 	default:

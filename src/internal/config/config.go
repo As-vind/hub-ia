@@ -1,4 +1,4 @@
-// Package config lit vsollama.json. Tout est facultatif : les moteurs sont
+// Package config lit hub-ia.json. Tout est facultatif : les moteurs sont
 // cherchés aux emplacements habituels.
 package config
 
@@ -89,10 +89,10 @@ func (c *Config) Resolve() error {
 		return err
 	}
 	if c.ModelsDir == "" {
-		c.ModelsDir = filepath.Join(base, "vsollama", "models")
+		c.ModelsDir = filepath.Join(base, "hub-ia", "models")
 	}
 	if c.DataDir == "" {
-		c.DataDir = filepath.Join(base, "vsollama", "data")
+		c.DataDir = filepath.Join(base, "hub-ia", "data")
 	}
 	for _, p := range []*string{&c.ModelsDir, &c.DataDir} {
 		if *p, err = filepath.Abs(*p); err != nil {
@@ -146,7 +146,7 @@ func (c *Config) Resolve() error {
 			names = [][]string{{"py", "-3"}, {"python"}, {"python3"}}
 		}
 		if p := filepath.Join(here, "engines", "python", "python.exe"); runtime.GOOS == "windows" && exists(p) {
-			names = append([][]string{{p}}, names...) // celui livré avec VsOllama
+			names = append([][]string{{p}}, names...) // celui livré avec Hub-IA
 		}
 		for _, n := range names {
 			// Lancer Python pour de vrai : sous Windows, « python » peut n'être que le raccourci du Store.

@@ -1,4 +1,4 @@
-module vsollama
+module hub-ia
 
 go 1.27.5
 

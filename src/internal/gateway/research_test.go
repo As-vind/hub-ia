@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"vsollama/internal/chat"
+	"hub-ia/internal/chat"
 )
 
 func TestQueryFrom(t *testing.T) {

@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"sync"
 
-	"vsollama/internal/agent"
-	"vsollama/internal/chat"
+	"hub-ia/internal/agent"
+	"hub-ia/internal/chat"
 )
 
 // pending garde l'action qui attend l'accord de la personne, par conversation, avec le fil

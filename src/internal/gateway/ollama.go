@@ -16,10 +16,10 @@ import (
 	"sync"
 	"time"
 
-	"vsollama/internal/config"
-	"vsollama/internal/engine"
-	"vsollama/internal/registry"
-	"vsollama/internal/router"
+	"hub-ia/internal/config"
+	"hub-ia/internal/engine"
+	"hub-ia/internal/registry"
+	"hub-ia/internal/router"
 )
 
 // Traduction de l'API Ollama vers /v1/chat/completions, que llama-server et colibrì
@@ -656,5 +656,5 @@ func (s *Server) show(w http.ResponseWriter, r *http.Request) {
 		caps = append(caps, "vision")
 	}
 	reply(w, 200, map[string]any{"modelfile": "FROM " + m.Path, "details": details(m), "model_info": info, "capabilities": caps,
-		"modified_at": m.Modified, "vsollama": m.Decision})
+		"modified_at": m.Modified, "hub-ia": m.Decision})
 }

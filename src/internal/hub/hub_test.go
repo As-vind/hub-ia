@@ -139,7 +139,7 @@ func TestPauseRestartCorrupt(t *testing.T) {
 	if err := d.Pause(id); err != nil {
 		t.Fatal(err)
 	}
-	// Redémarrage de VsOllama : la pause est retenue, puis la reprise part du milieu.
+	// Redémarrage de Hub-IA : la pause est retenue, puis la reprise part du milieu.
 	d = &Downloads{Hub: d.Hub, Models: models}
 	d.Start()
 	wait(t, d, "paused")

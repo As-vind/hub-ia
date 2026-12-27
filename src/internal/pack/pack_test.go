@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"vsollama/internal/hw"
+	"hub-ia/internal/hw"
 )
 
 func TestChoose(t *testing.T) {

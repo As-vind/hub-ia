@@ -12,7 +12,7 @@ import (
 )
 
 // Preuve active, mais NON destructive. « Pour défendre il faut savoir attaquer » : au lieu de
-// seulement reconnaître une faille d'après la version, VsOllama la confirme en la touchant pour
+// seulement reconnaître une faille d'après la version, Hub-IA la confirme en la touchant pour
 // de vrai — sans rien casser, sans charge destructrice, sans déni de service, et seulement sur une
 // adresse déclarée (vérifié en amont par planScan). La preuve s'arrête à la confirmation : on lit
 // de quoi prouver, puis on s'arrête. Rien n'est modifié, effacé ni rendu indisponible.
@@ -32,7 +32,7 @@ func confirmVulns(ctx context.Context, host string, s *svc) {
 	}
 	// FTP anonyme : faiblesse de configuration, indépendante de la version. Prouvée par une connexion.
 	if s.port == 21 || s.name == "ftp" {
-		if ok, _ := tryFTP(ctx, host, "anonymous", "anonymous@vsollama"); ok {
+		if ok, _ := tryFTP(ctx, host, "anonymous", "anonymous@hub-ia"); ok {
 			s.vulns = append(s.vulns, "Accès FTP anonyme autorisé — risque moyen — "+proveMark+" ; correction : désactiver l'accès anonyme")
 		}
 	}

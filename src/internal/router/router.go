@@ -9,8 +9,8 @@ import (
 	"math"
 	"strings"
 
-	"vsollama/internal/gguf"
-	"vsollama/internal/hw"
+	"hub-ia/internal/gguf"
+	"hub-ia/internal/hw"
 )
 
 const (
@@ -102,7 +102,7 @@ var foreign = map[string]string{
 	"mlx":        "format MLX, réservé aux Mac. Prenez le même modèle en GGUF",
 	"exl2":       "format EXL2, dont le moteur n'est plus développé. Prenez le même modèle en GGUF",
 	"exl3":       "format EXL3 : demande une carte NVIDIA et TabbyAPI, à déclarer dans « extra_engines ». Sinon, prenez le même modèle en GGUF",
-	"checkpoint": "fichier safetensors seul, sans config.json : c'est en général un modèle d'images pour ComfyUI, que VsOllama ne fait pas tourner",
+	"checkpoint": "fichier safetensors seul, sans config.json : c'est en général un modèle d'images pour ComfyUI, que Hub-IA ne fait pas tourner",
 }
 
 // Decide applique la règle de routage :

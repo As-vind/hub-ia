@@ -9,7 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"vsollama/internal/chat"
+	"hub-ia/internal/chat"
 )
 
 // Répondre plus vite sans rien perdre d'utile : moins de tokens écrits (consigne de

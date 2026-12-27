@@ -11,14 +11,14 @@ import (
 	"sync"
 	"time"
 
-	"vsollama/internal/engine"
-	"vsollama/internal/hw"
-	"vsollama/internal/registry"
-	"vsollama/internal/router"
+	"hub-ia/internal/engine"
+	"hub-ia/internal/hw"
+	"hub-ia/internal/registry"
+	"hub-ia/internal/router"
 )
 
 // Réglage automatique : aucune règle ne prédit quel réglage est le plus rapide sur un PC
-// donné. Quand le modèle chargé ne sert plus depuis un moment, VsOllama essaie les autres
+// donné. Quand le modèle chargé ne sert plus depuis un moment, Hub-IA essaie les autres
 // réglages sur la même question et garde le meilleur. Toute vraie demande interrompt
 // l'essai, qui reprendra plus tard.
 

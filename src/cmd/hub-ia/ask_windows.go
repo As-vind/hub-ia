@@ -4,7 +4,7 @@ import (
 	"os"
 	"strconv"
 
-	"vsollama/internal/engine"
+	"hub-ia/internal/engine"
 )
 
 // Relancé par engine pour fermer un moteur proprement : rien d'autre ne doit démarrer.

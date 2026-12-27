@@ -11,7 +11,7 @@ import (
 )
 
 // group : un Job Object. Fermer sa poignée tue tout l'arbre, y compris quand
-// VsOllama plante ou est tué depuis le Gestionnaire des tâches. Tuer le seul
+// Hub-IA plante ou est tué depuis le Gestionnaire des tâches. Tuer le seul
 // processus Python laisserait le moteur de colibrì orphelin, avec toute sa mémoire.
 type group struct {
 	job windows.Handle
@@ -82,12 +82,12 @@ func resume(pid uint32) error {
 	return err
 }
 
-// AskArg : argument caché avec lequel VsOllama se relance pour envoyer un Ctrl+C.
+// AskArg : argument caché avec lequel Hub-IA se relance pour envoyer un Ctrl+C.
 const AskArg = "-interrompre"
 
 // ask demande au moteur de se fermer lui-même. Windows n'a pas de SIGTERM : il faut un
 // Ctrl+C dans la console cachée du moteur. Un processus n'a qu'une console, donc un
-// second VsOllama s'en charge, sans perdre la fenêtre du premier.
+// second Hub-IA s'en charge, sans perdre la fenêtre du premier.
 func (g *group) ask() error {
 	exe, err := os.Executable()
 	if err != nil {
@@ -109,7 +109,7 @@ func Interrupt(pid int) error {
 }
 
 // kill peut être appelé deux fois, y compris depuis deux goroutines : on termine
-// le job sans fermer la poignée, que la fin de VsOllama fermera.
+// le job sans fermer la poignée, que la fin de Hub-IA fermera.
 func (g *group) kill() { windows.TerminateJobObject(g.job, 1) }
 
 // usage additionne le temps processeur (ns) et les octets lus par tout l'arbre.

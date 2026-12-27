@@ -18,10 +18,10 @@ import (
 	"sync"
 	"time"
 
-	"vsollama/internal/colibri"
-	"vsollama/internal/gguf"
-	"vsollama/internal/hw"
-	"vsollama/internal/router"
+	"hub-ia/internal/colibri"
+	"hub-ia/internal/gguf"
+	"hub-ia/internal/hw"
+	"hub-ia/internal/router"
 
 	"github.com/fsnotify/fsnotify"
 )

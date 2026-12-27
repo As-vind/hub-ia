@@ -1,4 +1,4 @@
-// Package savoir est la base de connaissances locale de VsOllama. Elle vit sur le PC, à côté
+// Package savoir est la base de connaissances locale de Hub-IA. Elle vit sur le PC, à côté
 // des conversations mais SÉPARÉE d'elles : supprimer une conversation n'efface rien ici. On y
 // range les scans, les recherches et une copie des conversations, pour pouvoir y revenir plus
 // tard. La personne voit tout dans la page « Savoir » et peut tout effacer.

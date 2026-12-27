@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"vsollama/internal/router"
+	"hub-ia/internal/router"
 )
 
 // inspectSafetensors lit config.json et l'en-tête JSON de chaque fichier (jamais les poids).

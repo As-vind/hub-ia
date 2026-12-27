@@ -1,6 +1,6 @@
 """Interroge le code de colibri lui-meme : la liste des architectures GGUF qu'il
 importe et les dossiers safetensors qu'il reconnait. Rien n'est recopie ici, donc
-une mise a jour de colibri est prise en compte sans toucher a VsOllama."""
+une mise a jour de colibri est prise en compte sans toucher a Hub-IA."""
 import json
 import os
 import sys

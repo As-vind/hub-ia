@@ -182,7 +182,7 @@ func ProbeDisk(dir string) (float64, bool) {
 	if FreeSpace(dir) < 4*size {
 		return 0, false
 	}
-	f, err := os.CreateTemp(dir, ".vsollama-essai-*")
+	f, err := os.CreateTemp(dir, ".hub-ia-essai-*")
 	if err != nil {
 		return 0, false
 	}

@@ -33,7 +33,7 @@ function listen() {
   on('chat', d => { chat = d; drawChat() })
   on('delta', addDelta)
   on('gone', () => open(''))
-  s.onerror = () => { if (s === source) $('run').textContent = 'VsOllama ne répond plus, nouvelle tentative' }
+  s.onerror = () => { if (s === source) $('run').textContent = 'Hub-IA ne répond plus, nouvelle tentative' }
 }
 
 function show(v) {
@@ -108,7 +108,7 @@ function drawChat() {
     const e = el('div', 'empty')
     const some = state.models.some(m => m.decision.engine) || state.ollama.length
     e.append(el('h1', '', some ? 'Que voulez-vous savoir ?' : 'Commençons par un modèle'))
-    if (!some) e.append(el('p', 'mut', "VsOllama peut chercher ceux qui conviennent à votre PC."), btn('Trouver un modèle', () => { show('models'); suggest() }, 'p'))
+    if (!some) e.append(el('p', 'mut', "Hub-IA peut chercher ceux qui conviennent à votre PC."), btn('Trouver un modèle', () => { show('models'); suggest() }, 'p'))
     log.append(e)
     return
   }
@@ -151,9 +151,9 @@ function addDelta(d) {
     render(last); drawStatus()
     if (stick) log.scrollTop = log.scrollHeight
   })
-  if (was && !working.includes(d.status) && document.hidden) document.title = 'Réponse prête : ' + (chat.title || 'VsOllama')
+  if (was && !working.includes(d.status) && document.hidden) document.title = 'Réponse prête : ' + (chat.title || 'Hub-IA')
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = 'VsOllama' })
+document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = 'Hub-IA' })
 
 function drawStatus() { if (last) foot(last) }
 
@@ -173,7 +173,7 @@ function foot(v) {
     if (r.quiet) out.push(el('span', 'err', `Le moteur n'a plus aucune activité depuis ${span(r.quiet)} : il est sans doute bloqué. Vous pouvez arrêter et relancer.`))
   } else {
     if (m.error) out.push(el('div', 'err', m.error))
-    const tail = {stopped: 'Arrêté', interrupted: 'VsOllama a été fermé pendant la réponse', full: 'Mémoire de conversation pleine', waiting: 'En attente de votre accord'}[m.status]
+    const tail = {stopped: 'Arrêté', interrupted: 'Hub-IA a été fermé pendant la réponse', full: 'Mémoire de conversation pleine', waiting: 'En attente de votre accord'}[m.status]
     if (tail) out.push(el('span', '', tail))
     if (m.model) out.push(el('span', '', m.model + (m.tokens ? `, ${m.tokens} tokens` : '') + (m.speed ? `, ${num(m.speed)} tok/s` : '') + (m.end && m.start ? `, ${span((new Date(m.end) - new Date(m.start)) / 1000)}` : '')))
     if (m.content) act(reading?.i === v.i && reading.chat === cur ? 'Arrêter la lecture' : 'Écouter', () => reading?.i === v.i ? hush() : read(v.i))
@@ -547,11 +547,11 @@ function drawVoices() {
   if (want) sel.value = want
   sel.hidden = !names.length; $('try').hidden = !canSpeak(); $('auto').checked = !!localStorage.auto
   $('vwhy').textContent = s.ready ? 'Tout se passe sur ce PC, sans carte graphique ni Internet. Voix françaises de Kyutai (Pocket TTS, licence CC BY 4.0).'
-    : `La voix de VsOllama n'est pas disponible : ${s.why || 'non installée'}.` + (local('fr') ? ' La voix française de Windows la remplace.' : '')
+    : `La voix de Hub-IA n'est pas disponible : ${s.why || 'non installée'}.` + (local('fr') ? ' La voix française de Windows la remplace.' : '')
 }
 $('voices').onchange = e => { localStorage.voice = e.target.value }
 $('auto').onchange = e => { localStorage.auto = e.target.checked ? '1' : '' }
-$('try').onclick = () => read(-1, 'Bonjour ! Je suis la voix de VsOllama, et je parle sans connexion.')
+$('try').onclick = () => read(-1, 'Bonjour ! Je suis la voix de Hub-IA, et je parle sans connexion.')
 globalThis.speechSynthesis?.addEventListener?.('voiceschanged', drawVoices)
 
 // Conversation à voix haute : écouter, transcrire, envoyer, lire la réponse, recommencer.
@@ -809,7 +809,7 @@ async function hub(path, wait) {
     if (mine === ask) box.replaceChildren(...(l.length ? l.map(hit) : [el('p', 'mut', 'Aucun résultat.')]))
   } catch (e) { if (mine === ask) box.replaceChildren(el('p', 'err', e.message)) }
 }
-const suggest = () => hub('/vs/hub/suggest', 'VsOllama compare les modèles du moment à votre PC, cela prend quelques secondes...')
+const suggest = () => hub('/vs/hub/suggest', 'Hub-IA compare les modèles du moment à votre PC, cela prend quelques secondes...')
 $('suggest').onclick = suggest
 $('hf').onsubmit = e => {
   e.preventDefault()
@@ -867,9 +867,9 @@ function drawPC() {
   add('SSD', `${num(m.disk_gbs)} Go/s ${m.disk_measured ? 'mesurés' : '(supposé)'}, ${go(m.disk_free)} libres`)
   add('llama.cpp', state.engines['llama.cpp'] || 'introuvable'); add('colibrì', state.engines.colibri || 'introuvable : ' + state.colibri_error)
   add('Dictée', state.voice.ready ? state.voice.model : 'pas encore installée')
-  add('Réglage automatique', state.auto_tune ? 'activé : les réglages sont essayés quand le modèle chargé ne sert plus depuis 90 s' : 'désactivé dans vsollama.json')
+  add('Réglage automatique', state.auto_tune ? 'activé : les réglages sont essayés quand le modèle chargé ne sert plus depuis 90 s' : 'désactivé dans hub-ia.json')
   const g = used.reduce((s, x) => s + Math.max(0, x.vram - 1e9), 0), r = Math.max(0, m.ram - Math.max(4e9, m.ram * .12))
-  const p = el('p', '', `VsOllama met d'abord le modèle sur ${used.length > 1 ? 'les cartes' : 'la carte'} (jusqu'à ${go(g)}), puis en RAM (jusqu'à ${go(g + r)} en tout). Au-delà, le surplus est lu sur le SSD au fur et à mesure : un MoE reste rapide, un modèle dense ralentit.`)
+  const p = el('p', '', `Hub-IA met d'abord le modèle sur ${used.length > 1 ? 'les cartes' : 'la carte'} (jusqu'à ${go(g)}), puis en RAM (jusqu'à ${go(g + r)} en tout). Au-delà, le surplus est lu sur le SSD au fur et à mesure : un MoE reste rapide, un modèle dense ralentit.`)
   $('pc').replaceChildren(l, p)
   if (document.activeElement !== $('pt') && !$('pt').dataset.set) { $('pt').value = state.prefs || ''; $('pt').dataset.set = 1 }
   drawCards()
@@ -897,7 +897,7 @@ function drawCards() {
   if (p.status === 'running') {
     const bar = el('div', 'bar'), s = el('span')
     s.style.cssText = `background:var(--acc);width:${p.done / Math.max(1, p.total) * 100}%`; bar.append(s)
-    kids.push(el('p', '', `VsOllama installe le moteur de votre carte NVIDIA : ${go(p.done || 0)} sur ${go(p.total)}. Une seule fois. En attendant, elle passe par Vulkan.`), bar)
+    kids.push(el('p', '', `Hub-IA installe le moteur de votre carte NVIDIA : ${go(p.done || 0)} sur ${go(p.total)}. Une seule fois. En attendant, elle passe par Vulkan.`), bar)
   }
   if (p.status === 'done') kids.push(el('p', '', 'Le moteur de votre carte NVIDIA est installé. Le prochain message l\'utilise.'))
   if (p.status === 'stopped') kids.push(el('p', '', 'Installation du moteur NVIDIA arrêtée. Elle reprendra où elle en était.'))
@@ -921,7 +921,7 @@ function drawAgent(r) {
   const s = r.settings || {}
   $('afdir').value = s.folder || ''
   $('aauto').checked = !!s.auto
-  $('atools').textContent = 'Scanner réseau et SSH intégrés à VsOllama : rien à installer.'
+  $('atools').textContent = 'Scanner réseau et SSH intégrés à Hub-IA : rien à installer.'
   $('azones').replaceChildren(...(s.zones || []).map((z, i) => {
     const d = el('div', 'of')
     d.append(el('span', '', (z.name ? z.name + ' — ' : '') + z.addr), btn('Retirer', () => { s.zones.splice(i, 1); saveAgent(s) }))

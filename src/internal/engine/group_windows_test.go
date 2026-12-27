@@ -5,7 +5,7 @@ import (
 	"strconv"
 )
 
-// Le binaire de test se relance lui-même, comme vsollama.exe.
+// Le binaire de test se relance lui-même, comme hub-ia.exe.
 func init() {
 	if len(os.Args) == 3 && os.Args[1] == AskArg {
 		pid, _ := strconv.Atoi(os.Args[2])

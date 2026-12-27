@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"vsollama/internal/gguf"
+	"hub-ia/internal/gguf"
 )
 
 type Client struct {
@@ -95,7 +95,7 @@ func (c *Client) get(ctx context.Context, u string, from, to int64) (*http.Respo
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "vsollama")
+	req.Header.Set("User-Agent", "hub-ia")
 	if strings.HasPrefix(u, c.Base+"/") {
 		if t := c.token(); t != "" {
 			req.Header.Set("Authorization", "Bearer "+t)
@@ -125,7 +125,7 @@ func (c *Client) get(ctx context.Context, u string, from, to int64) (*http.Respo
 	e := &StatusError{r.StatusCode, ""}
 	switch r.StatusCode {
 	case 401, 403:
-		e.msg = "Hugging Face refuse l'accès : ce modèle demande d'accepter sa licence sur son site, puis d'enregistrer votre jeton dans VsOllama"
+		e.msg = "Hugging Face refuse l'accès : ce modèle demande d'accepter sa licence sur son site, puis d'enregistrer votre jeton dans Hub-IA"
 		if r.Header.Get("X-Error-Code") == "" && !strings.HasPrefix(u, c.Base+"/") {
 			e.msg = "le serveur de fichiers refuse l'accès"
 		}

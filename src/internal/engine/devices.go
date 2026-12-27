@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"vsollama/internal/config"
-	"vsollama/internal/hw"
+	"hub-ia/internal/config"
+	"hub-ia/internal/hw"
 )
 
 // Device est une carte telle que llama-server la voit.
@@ -114,7 +114,7 @@ func Scan(exe string, m hw.Machine) hw.Machine {
 
 // withoutVulkan : un pilote graphique trop vieux peut empêcher llama-server de démarrer
 // dès qu'il charge Vulkan. Le fichier est alors mis de côté, seulement si cela suffit à le
-// réparer, et remis au prochain démarrage de VsOllama, au cas où le pilote aurait changé.
+// réparer, et remis au prochain démarrage de Hub-IA, au cas où le pilote aurait changé.
 func withoutVulkan(exe string, m hw.Machine) ([]Device, bool) {
 	dll := filepath.Join(filepath.Dir(exe), "ggml-vulkan.dll")
 	if !Caps(exe, m)["--list-devices"] || os.Rename(dll, dll+asideExt) != nil {
@@ -139,7 +139,7 @@ func RestoreVulkan(exe string) {
 	}
 }
 
-// ColibriCUDA est le dossier où VsOllama installe la version CUDA de colibrì, à côté de l'autre.
+// ColibriCUDA est le dossier où Hub-IA installe la version CUDA de colibrì, à côté de l'autre.
 func ColibriCUDA(dir string) string { return filepath.Clean(dir) + "-cuda" }
 
 // colibriCap : la version CUDA publiée demande une RTX 30 ou plus récente.

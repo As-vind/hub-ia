@@ -3,9 +3,9 @@ package gateway
 import (
 	"testing"
 
-	"vsollama/internal/chat"
-	"vsollama/internal/hub"
-	"vsollama/internal/router"
+	"hub-ia/internal/chat"
+	"hub-ia/internal/hub"
+	"hub-ia/internal/router"
 )
 
 func TestPick(t *testing.T) {

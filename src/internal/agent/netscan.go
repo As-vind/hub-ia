@@ -221,7 +221,7 @@ func httpGrab(ctx context.Context, scheme, host string, port int, s *svc) {
 	if err != nil {
 		return
 	}
-	req.Header.Set("User-Agent", "VsOllama")
+	req.Header.Set("User-Agent", "Hub-IA")
 	res, err := cl.Do(req)
 	if err != nil {
 		return

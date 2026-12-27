@@ -84,7 +84,7 @@ func nums(v string) []int {
 // render met en forme le résultat du scan, pour le modèle (données, pas un ordre).
 func render(target string, hosts []scanHost, what string, wantVuln, truncated bool, scanned int) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Scan de %s (scanner natif de VsOllama) — %d adresse(s) examinée(s).\n", target, scanned)
+	fmt.Fprintf(&b, "Scan de %s (scanner natif de Hub-IA) — %d adresse(s) examinée(s).\n", target, scanned)
 	if truncated {
 		fmt.Fprintf(&b, "Plage large : seules les %d premières adresses ont été examinées.\n", maxAddrs)
 	}

@@ -12,12 +12,12 @@ import (
 	"sync"
 	"time"
 
-	"vsollama/internal/gguf"
-	"vsollama/internal/hub"
-	"vsollama/internal/router"
+	"hub-ia/internal/gguf"
+	"hub-ia/internal/hub"
+	"hub-ia/internal/router"
 )
 
-// hit est un résultat de recherche, avec l'avis de VsOllama.
+// hit est un résultat de recherche, avec l'avis de Hub-IA.
 type hit struct {
 	hub.Repo
 	Kind    string `json:"kind"`         // "gguf", "safetensors" ou ""
@@ -39,7 +39,7 @@ type offer struct {
 // tâches Hugging Face qui ne sont pas de la conversation, dites simplement.
 var pipelines = map[string]string{
 	"text-to-image": "crée des images", "image-to-image": "transforme des images", "text-to-video": "crée des vidéos", "image-to-video": "crée des vidéos",
-	"text-to-speech": "crée de la voix", "text-to-audio": "crée du son", "automatic-speech-recognition": "transcrit la voix (VsOllama a déjà la sienne)",
+	"text-to-speech": "crée de la voix", "text-to-audio": "crée du son", "automatic-speech-recognition": "transcrit la voix (Hub-IA a déjà la sienne)",
 	"text-classification": "classe des textes", "token-classification": "étiquette des mots", "fill-mask": "complète des mots",
 	"image-classification": "classe des images", "object-detection": "repère des objets", "image-segmentation": "découpe des images",
 	"depth-estimation": "estime des distances", "robotics": "pilote des robots", "time-series-forecasting": "prévoit des séries de nombres",
@@ -262,7 +262,7 @@ func (s *Server) judgeSafetensors(ctx context.Context, repo *hub.Repo, v hub.Var
 	d := router.Decision{Mode: router.ModeRAM, Placement: router.Placement{RAM: uint64(v.Size)}}
 	why := s.Reg.ToolErr
 	if s.Reg.Tool != nil {
-		tmp, err := os.MkdirTemp("", "vsollama-hf-")
+		tmp, err := os.MkdirTemp("", "hub-ia-hf-")
 		if err != nil {
 			return d, err.Error()
 		}

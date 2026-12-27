@@ -3,8 +3,8 @@ package router
 import (
 	"strings"
 
-	"vsollama/internal/gguf"
-	"vsollama/internal/hw"
+	"hub-ia/internal/gguf"
+	"hub-ia/internal/hw"
 )
 
 // Profils de llama-server. Aucun n'est le plus rapide partout : les mesures publiées

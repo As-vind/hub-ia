@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"vsollama/internal/chat"
+	"hub-ia/internal/chat"
 )
 
 func TestThinks(t *testing.T) {

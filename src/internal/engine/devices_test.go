@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"vsollama/internal/config"
-	"vsollama/internal/hw"
-	"vsollama/internal/router"
+	"hub-ia/internal/config"
+	"hub-ia/internal/hw"
+	"hub-ia/internal/router"
 )
 
 const listed = `load_backend: loaded CUDA backend from C:\vs\ggml-cuda.dll

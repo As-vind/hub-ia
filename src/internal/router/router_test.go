@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"vsollama/internal/gguf"
-	"vsollama/internal/hw"
+	"hub-ia/internal/gguf"
+	"hub-ia/internal/hw"
 )
 
 func TestDecide(t *testing.T) {

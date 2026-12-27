@@ -1,6 +1,6 @@
 // Package chat garde les conversations sur le PC : un dossier par conversation, avec
 // son texte et ses photos. Une réponse en cours y est écrite au fur et à mesure, donc
-// fermer la page, ou même VsOllama, ne perd pas ce qui est déjà produit.
+// fermer la page, ou même Hub-IA, ne perd pas ce qui est déjà produit.
 package chat
 
 import (
@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	"vsollama/internal/web"
+	"hub-ia/internal/web"
 )
 
 // États d'une réponse.
@@ -35,7 +35,7 @@ const (
 	Full         = "full"         // contexte plein : la réponse peut être poursuivie
 	Stopped      = "stopped"
 	Failed       = "error"
-	Interrupted  = "interrupted" // VsOllama a été fermé pendant la réponse
+	Interrupted  = "interrupted" // Hub-IA a été fermé pendant la réponse
 	Waiting      = "waiting"     // mode agent : une action attend l'accord de la personne
 )
 
@@ -119,7 +119,7 @@ type Store struct {
 
 	mu    sync.Mutex
 	chats map[string]*Chat
-	ended bool // VsOllama se ferme : les réponses restent « interrompues »
+	ended bool // Hub-IA se ferme : les réponses restent « interrompues »
 }
 
 func Open(dir string) (*Store, error) {
@@ -358,7 +358,7 @@ func (s *Store) Delete(id string) error {
 	return os.RemoveAll(filepath.Join(s.Dir, id))
 }
 
-// Suspend est appelé à la fermeture de VsOllama.
+// Suspend est appelé à la fermeture de Hub-IA.
 func (s *Store) Suspend() {
 	s.mu.Lock()
 	defer s.mu.Unlock()

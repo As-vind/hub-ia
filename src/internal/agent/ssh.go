@@ -15,7 +15,7 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// SSH est natif (golang.org/x/crypto/ssh), compilé dans VsOllama : rien à installer. On vérifie
+// SSH est natif (golang.org/x/crypto/ssh), compilé dans Hub-IA : rien à installer. On vérifie
 // toujours l'empreinte du serveur au premier contact, et jamais d'acceptation aveugle ensuite.
 
 // Fingerprint rend l'empreinte SHA256 d'une clé publique SSH (ligne « ssh-ed25519 AAAA... »).
@@ -40,7 +40,7 @@ func ScanKeys(host string, port int) ([]string, string, error) {
 	}
 	var seen ssh.PublicKey
 	cfg := &ssh.ClientConfig{
-		User:            "vsollama",
+		User:            "hub-ia",
 		HostKeyCallback: func(_ string, _ net.Addr, key ssh.PublicKey) error { seen = key; return nil },
 		Timeout:         8 * time.Second,
 	}
