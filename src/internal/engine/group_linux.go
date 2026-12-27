@@ -50,3 +50,24 @@ func (g *group) usage() (n uint64) {
 	}
 	return n
 }
+
+// memory additionne la RAM propre au groupe. Les pages de fichiers n'y sont pas : Linux les
+// compte déjà comme disponibles.
+func (g *group) memory() (n uint64) {
+	stats, _ := filepath.Glob("/proc/[0-9]*/stat")
+	for _, p := range stats {
+		b, _ := os.ReadFile(p)
+		_, rest, ok := strings.Cut(string(b), ") ")
+		if f := strings.Fields(rest); !ok || len(f) < 3 || f[2] != strconv.Itoa(g.pid) {
+			continue
+		}
+		st, _ := os.ReadFile(filepath.Join(filepath.Dir(p), "status"))
+		for line := range strings.Lines(string(st)) {
+			if f := strings.Fields(line); len(f) > 1 && (f[0] == "RssAnon:" || f[0] == "RssShmem:") {
+				v, _ := strconv.ParseUint(f[1], 10, 64)
+				n += v << 10
+			}
+		}
+	}
+	return n
+}

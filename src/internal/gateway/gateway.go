@@ -258,6 +258,9 @@ func (s *Server) eyes(name string, body any) string {
 }
 
 func (s *Server) acquire(ctx context.Context, name, forced string) (*engine.Proc, func(*time.Duration), error) {
+	if m := s.Reg.Get(name); m != nil && !s.Engines.Serves(m.ID) {
+		s.Reg.Reassess(m.ID) // il va être chargé : la décision suit la RAM libre du moment
+	}
 	sp, err := s.spec(name, forced)
 	if err != nil {
 		return nil, nil, err
@@ -554,7 +557,6 @@ func (s *Server) load(w http.ResponseWriter, r *http.Request) {
 		s.failErr(w, r, err)
 		return
 	}
-	s.Reg.Reassess(q.Model) // décision à jour avec la RAM libre du moment avant de lancer
 	// Fermer l'onglet ne doit pas annuler un chargement de plusieurs minutes.
 	_, release, err := s.acquire(context.WithoutCancel(r.Context()), q.Model, q.Engine)
 	if err != nil {

@@ -211,3 +211,29 @@ func TestDenseRespectsFreeRAM(t *testing.T) {
 		t.Errorf("7B : attendu tout en VRAM, eu %q", d.Mode)
 	}
 }
+
+// Mémoire prise par d'autres applications : le module « flux » doit prendre le relais, sans
+// dépasser la mémoire libre, même si « fit » a été mesuré rapide un jour où elle l'était.
+func TestBusyRAMStreams(t *testing.T) {
+	const G = 1_000_000_000
+	f := Facts{Format: "gguf", Total: 16 * G, KV: G / 2, FFN: 10 * G, Layers: 60, CanFlux: true,
+		Measured: map[string]float64{"llama.cpp/fit": 4.5}}
+	m := hw.Machine{OS: "windows", RAM: 17 * G, RAMGBs: 40, DiskGBs: 1.7, RAMAvail: 3 * G, GPUs: []hw.GPU{{VRAM: 8 * G, GBs: 270}}}
+	d := Decide(f, m)
+	if d.Profile != ProfileFlux || d.Mode != ModeStream || d.FluxRAM > m.RAMAvail || d.Measured != 0 || !strings.Contains(d.Warning, "Fermez") {
+		t.Errorf("mémoire occupée : %+v", d)
+	}
+	for _, p := range Profiles(f, m) {
+		if p == ProfileFit {
+			t.Error("« fit » serait essayé alors qu'il paginerait")
+		}
+	}
+	m.RAMAvail = 14 * G
+	if d := Decide(f, m); d.Profile != ProfileFit || d.Measured != 4.5 || d.Warning != "" {
+		t.Errorf("mémoire libre : %+v", d)
+	}
+	f.CanFlux, m.RAMAvail = false, 3*G // sans le module : rien d'autre que prévenir
+	if d := Decide(f, m); d.Mode != ModeMmap || d.Measured != 0 || !strings.Contains(d.Warning, "Fermez") {
+		t.Errorf("sans flux : %+v", d)
+	}
+}

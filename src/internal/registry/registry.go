@@ -61,6 +61,7 @@ type Registry struct {
 	Extra     map[string]string // format -> moteur tiers
 	LlamaOK   bool
 	Knows     func(arch string) (known, sure bool) // architectures du llama.cpp installé
+	Held      func() uint64                        // RAM du moteur en marche, rendue avant le chargement suivant
 	Tool      *colibri.Tool                        // nil : pas de colibrì
 	ToolErr   string
 
@@ -141,15 +142,15 @@ func (r *Registry) watchTree(w *fsnotify.Watcher, root string) {
 	})
 }
 
-// Rescan demande un balayage immédiat.
 // Reassess recalcule la décision d'un modèle avec la mémoire libre du moment, sans relire
 // le fichier : appelé juste avant un chargement pour que l'avertissement « trop gros » soit à jour.
 func (r *Registry) Reassess(name string) {
 	if m := r.Get(name); m != nil {
-		r.decide(m)
+		r.redecide(m.ID) // sur une copie : un *Model publié est lu sans verrou
 	}
 }
 
+// Rescan demande un balayage immédiat.
 func (r *Registry) Rescan() {
 	select {
 	case r.kick <- struct{}{}:
@@ -460,7 +461,7 @@ func (r *Registry) decide(m *Model) {
 	mach := r.machine
 	m.facts.Measured = r.speeds[m.ID]
 	r.mu.RUnlock()
-	mach.RAMAvail = hw.Available() // RAM réellement libre maintenant : un dense trop gros doit être signalé, pas lancé dans le vide
+	mach.RAMAvail = r.available() // libre maintenant : un dense trop gros doit être signalé, pas lancé dans le vide
 	m.facts.LlamaWhy = r.LlamaWhy(m.Arch)
 	m.facts.CanMTP, m.facts.CanCache, m.facts.CanFlux = r.CanMTP, r.CanCache, r.CanFlux
 	m.facts.Forced = r.Force[m.ID]
@@ -691,11 +692,21 @@ func writeFile(path string, b []byte) error {
 	return os.Rename(path+".tmp", path)
 }
 
+// available : la RAM dont disposera le prochain modèle. Le moteur en marche s'arrête avant
+// que le suivant démarre, donc sa mémoire compte comme libre.
+func (r *Registry) available() uint64 {
+	a := hw.Available()
+	if a > 0 && r.Held != nil {
+		a += r.Held()
+	}
+	return a
+}
+
 func (r *Registry) Machine() hw.Machine {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	m := r.machine
-	m.RAMAvail, m.DiskFree = hw.Available(), hw.FreeSpace(r.Dir)
+	m.RAMAvail, m.DiskFree = r.available(), hw.FreeSpace(r.Dir)
 	return m
 }
 

@@ -126,3 +126,36 @@ func (g *group) usage() uint64 {
 	}
 	return uint64(a.userTime+a.kernelTime)*100 + a.readBytes
 }
+
+var getProcessMemoryInfo = windows.NewLazySystemDLL("kernel32.dll").NewProc("K32GetProcessMemoryInfo")
+
+// memory additionne la RAM occupée par tout l'arbre, fichiers projetés compris : Windows ne
+// les compte comme disponibles qu'une fois le processus terminé.
+func (g *group) memory() (n uint64) {
+	var l struct {
+		assigned, listed uint32
+		pids             [64]uintptr
+	}
+	const processIDList = 3 // JobObjectBasicProcessIdList
+	if windows.QueryInformationJobObject(g.job, processIDList, uintptr(unsafe.Pointer(&l)), uint32(unsafe.Sizeof(l)), nil) != nil {
+		return 0
+	}
+	for _, pid := range l.pids[:min(int(l.listed), len(l.pids))] {
+		h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
+		if err != nil {
+			continue
+		}
+		var c struct { // PROCESS_MEMORY_COUNTERS
+			size, faults                   uint32
+			peak, working                  uintptr
+			pagedPeak, paged, nonPagedPeak uintptr
+			nonPaged, pagefile, filePeak   uintptr
+		}
+		c.size = uint32(unsafe.Sizeof(c))
+		if r, _, _ := getProcessMemoryInfo.Call(uintptr(h), uintptr(unsafe.Pointer(&c)), uintptr(c.size)); r != 0 {
+			n += uint64(c.working)
+		}
+		windows.CloseHandle(h)
+	}
+	return n
+}

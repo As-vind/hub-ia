@@ -74,6 +74,15 @@ func (m Machine) UsableRAM() uint64 {
 	return m.RAM - keep
 }
 
+// FreeRAM est la mémoire utilisable maintenant : la part du système est retirée, et ce que
+// les autres applications occupent aussi. Sans relevé, c'est UsableRAM.
+func (m Machine) FreeRAM() uint64 {
+	if m.RAMAvail > 0 {
+		return min(m.RAMAvail, m.UsableRAM())
+	}
+	return m.UsableRAM()
+}
+
 var sink atomic.Uint64
 
 // ramBandwidth : un goroutine par cœur additionne un tampon de 64 Mo, bien plus

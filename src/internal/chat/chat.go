@@ -85,6 +85,7 @@ type Message struct {
 	Model     string          `json:"model,omitempty"`
 	Status    string          `json:"status,omitempty"`
 	Error     string          `json:"error,omitempty"`
+	Slow      string          `json:"slow,omitempty"` // pourquoi ce modèle sera lent ici, su dès son chargement
 	Tokens    int             `json:"tokens,omitempty"`
 	Speed     float64         `json:"speed,omitempty"`
 	Progress  float64         `json:"progress,omitempty"` // lecture de la question, de 0 à 1

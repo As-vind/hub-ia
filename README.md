@@ -259,6 +259,13 @@ Une application qui utilisait Ollama garde ses noms de modèles (`qwen3:8b`), se
 toutes les 10 s ; une application qui demande une réponse sans flux garde son propre délai.
 `/api/pull`, `/api/create` et `/api/delete` ne sont pas gérés.
 
+## Mémoire occupée par d'autres applications
+
+Avant chaque chargement, VsOllama relit la RAM libre. Si le modèle tiendrait sur ce PC mais
+pas maintenant, il passe en « mémoire par séquences » (le surplus est lu d'avance sur le SSD)
+au lieu de laisser Windows paginer, et la conversation dit combien de Go il manque. La RAM du
+modèle déjà chargé compte comme libre, puisqu'il s'arrête avant le suivant.
+
 ## Limites connues
 
 - Un seul grand modèle en mémoire à la fois ; voix et embeddings (moins de 3 Go) à côté.

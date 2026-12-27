@@ -248,6 +248,9 @@ func (s *Server) answer(ctx context.Context, id, model string, resume bool) {
 					case m.Status != chat.Queued && m.Status != chat.Loading:
 					case st.Loading != "" && (st.Loading == model || strings.EqualFold(st.Loading, strings.TrimSuffix(model, ":latest"))):
 						m.Status = chat.Loading
+						if x := s.Reg.Get(model); x != nil {
+							m.Slow = x.Decision.Warning
+						}
 					default:
 						m.Status = chat.Queued
 					}

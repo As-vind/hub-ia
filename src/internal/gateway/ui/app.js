@@ -169,6 +169,7 @@ function foot(v) {
     if (m.speed && m.status === 'writing') t += `, ${num(m.speed)} tok/s`
     out.push(el('span', 'dot'), el('span', '', t), btn('Arrêter', () => run('stop')))
     if (m.status === 'loading' && r.last) out.push(el('span', 'small', r.last.slice(0, 110)))
+    if (m.slow) out.push(el('span', 'err small', 'Ce modèle sera lent : ' + m.slow + '.'))
     if (r.quiet) out.push(el('span', 'err', `Le moteur n'a plus aucune activité depuis ${span(r.quiet)} : il est sans doute bloqué. Vous pouvez arrêter et relancer.`))
   } else {
     if (m.error) out.push(el('div', 'err', m.error))

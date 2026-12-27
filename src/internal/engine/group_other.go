@@ -25,3 +25,5 @@ func (g *group) ask() error { return syscall.Kill(g.pid, syscall.SIGTERM) }
 func (g *group) kill() { syscall.Kill(-g.pid, syscall.SIGKILL) }
 
 func (g *group) usage() uint64 { return 0 } // inconnu : jamais signalé comme bloqué
+
+func (g *group) memory() uint64 { return 0 }

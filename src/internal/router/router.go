@@ -114,20 +114,10 @@ var foreign = map[string]string{
 //     mémoire : colibrì en streaming ;
 //  4. sinon llama.cpp en mmap, avec un avertissement (jamais colibrì).
 //
-// planRAM : mémoire vive à considérer pour décider si un modèle tient sans pagination.
-// On prend la mémoire RÉELLEMENT libre quand on la connaît (RAMAvail), car un modèle
-// dense mmap-é se met à relire le disque en boucle (thrashing) si la RAM libre manque,
-// même quand la RAM totale paraît suffisante. Sinon, la RAM utilisable (total - réserve).
-func planRAM(m hw.Machine) uint64 {
-	usable := m.UsableRAM()
-	if m.RAMAvail > 0 && m.RAMAvail < usable {
-		return m.RAMAvail
-	}
-	return usable
-}
-
+// Un modèle « tient » d'après la mémoire réellement libre (hw.Machine.FreeRAM) : un modèle
+// dense relit sinon le disque en boucle, même quand la RAM totale paraît suffisante.
 func Decide(f Facts, m hw.Machine) Decision {
-	vram, ram := m.UsableVRAM(), planRAM(m)
+	vram, ram := m.UsableVRAM(), m.FreeRAM()
 	need := f.Total + f.KV + Overhead
 	fits := need <= vram+ram
 
@@ -208,6 +198,9 @@ func Prepare(d *Decision, f Facts, m hw.Machine) {
 func flux(d *Decision, f Facts, m hw.Machine) {
 	d.Mode, d.FluxRAM = ModeStream, FluxRAM(m, f)
 	d.Warning = "plus gros que la mémoire : le SSD fixe la vitesse"
+	if short(f, m) {
+		d.Warning = busyRAM(f, m)
+	}
 	if f.moe() { // même principe que colibrì, donc même estimation
 		c := colibri(f, m, false, "")
 		d.Placement, d.Low, d.High = c.Placement, c.Low, c.High
@@ -230,6 +223,16 @@ func flux(d *Decision, f Facts, m hw.Machine) {
 	}
 }
 
+// short : le modèle tiendrait sur ce PC, mais d'autres applications occupent la mémoire.
+func short(f Facts, m hw.Machine) bool {
+	need := f.Total + f.KV + Overhead
+	return need > m.UsableVRAM()+m.FreeRAM() && need <= m.UsableVRAM()+m.UsableRAM()
+}
+
+func busyRAM(f Facts, m hw.Machine) string {
+	return "il manque " + gb(f.Total+f.KV+Overhead-m.UsableVRAM()-m.FreeRAM()) + " de mémoire libre : une partie du modèle sera lue sur le SSD, bien plus lentement. Fermez des applications (navigateur, jeux) avant de le lancer"
+}
+
 const slowPaging = "ce modèle dense ne tient pas dans la mémoire libre : le système relira le fichier depuis le disque à chaque token (très lent). Prenez un modèle plus léger (7-8B en Q4), un quant plus bas (IQ2), ou un modèle MoE."
 
 func finish(d Decision, f Facts, m hw.Machine) Decision {
@@ -249,8 +252,13 @@ func finish(d Decision, f Facts, m hw.Machine) Decision {
 	} else {
 		d.Measured = max(f.Measured[d.Engine], 0)
 	}
-	if d.Measured >= 3 && d.Warning == slowPaging {
-		d.Warning = "" // la mesure dit le contraire
+	if d.Warning == slowPaging {
+		switch {
+		case short(f, m): // une vitesse mesurée mémoire libre ne prouve rien ici
+			d.Warning, d.Measured = busyRAM(f, m), 0
+		case d.Measured >= 3:
+			d.Warning = "" // la mesure dit le contraire
+		}
 	}
 	d.Low, d.High = round(d.Low), round(d.High)
 	return d
@@ -282,7 +290,7 @@ func speed(m hw.Machine, onGPU, onRAM, onDisk float64) float64 {
 }
 
 func llama(f Facts, m hw.Machine, fits bool) Decision {
-	vram, ram := m.UsableVRAM(), planRAM(m)
+	vram, ram := m.UsableVRAM(), m.FreeRAM()
 	d := Decision{Engine: LlamaCpp}
 	dense := float64(f.Total - f.Experts - min(f.Embedding, f.Total-f.Experts))
 	active := dense + float64(f.Experts)*f.ActiveShare
@@ -335,7 +343,7 @@ func colibri(f Facts, m hw.Machine, fits bool, why string) Decision {
 	if fits {
 		return d
 	}
-	vram, ram := m.UsableVRAM(), m.UsableRAM()
+	vram, ram := m.UsableVRAM(), m.FreeRAM()
 	budget := vram + ram
 	resident := f.Total - f.Experts
 	cache := budget - min(budget, resident+f.KV+Overhead)

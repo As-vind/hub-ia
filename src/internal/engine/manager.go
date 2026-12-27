@@ -293,6 +293,27 @@ func (m *Manager) State() State {
 	return s
 }
 
+// Held rend la RAM du moteur principal, qui sera libérée avant de charger un autre modèle.
+func (m *Manager) Held() uint64 {
+	m.mu.Lock()
+	p := m.cur
+	if m.booting != nil {
+		p = m.booting
+	}
+	m.mu.Unlock()
+	if p == nil || p.cmd == nil || !p.alive() {
+		return 0
+	}
+	return p.group.memory()
+}
+
+// Serves : ce modèle est déjà chargé.
+func (m *Manager) Serves(id string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.cur != nil && m.cur.ModelID == id && m.cur.alive()
+}
+
 // Crash explique la mort du moteur, ou rend "" s'il tourne encore.
 func (p *Proc) Crash() string {
 	select {

@@ -30,7 +30,7 @@ import (
 	"vsollama/internal/web"
 )
 
-const version = "1.0.0"
+const version = "1.0.1"
 
 func main() {
 	if err := run(); err != nil {
@@ -86,7 +86,8 @@ func run() error {
 	engine.RestoreVulkan(cfg.LlamaServer)
 	mach = engine.Scan(cfg.LlamaServer, mach)
 
-	reg := &registry.Registry{Dir: cfg.ModelsDir, Data: cfg.DataDir, Context: uint64(cfg.Context), Force: cfg.Engines, Extra: map[string]string{}, LlamaOK: cfg.LlamaServer != "",
+	eng := engine.New(cfg.DataDir, times.KeepAlive, times.Load)
+	reg := &registry.Registry{Held: eng.Held, Dir: cfg.ModelsDir, Data: cfg.DataDir, Context: uint64(cfg.Context), Force: cfg.Engines, Extra: map[string]string{}, LlamaOK: cfg.LlamaServer != "",
 		Knows: func(a string) (bool, bool) { return engine.KnowsArch(cfg.LlamaServer, a) }}
 	caps := engine.Caps(cfg.LlamaServer, mach)
 	reg.CanMTP, reg.CanCache = caps["draft-mtp"], caps["--moe-cache-fit"]
@@ -122,7 +123,6 @@ func run() error {
 	if err := reg.Start(ctx, mach); err != nil {
 		return err
 	}
-	eng := engine.New(cfg.DataDir, times.KeepAlive, times.Load)
 	chats, err := chat.Open(filepath.Join(cfg.DataDir, "chats"))
 	if err != nil {
 		return err

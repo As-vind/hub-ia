@@ -79,7 +79,7 @@ func Key(engine, profile string) string {
 // Profiles liste les réglages utiles à ce modèle sur cette machine, le plus sûr de
 // bien marcher en premier.
 func Profiles(f Facts, m hw.Machine) []string {
-	vram, ram := m.UsableVRAM(), m.UsableRAM()
+	vram, ram := m.UsableVRAM(), m.FreeRAM()
 	need := f.Total + f.KV + Overhead
 	mtp := f.MTP && f.CanMTP
 	gpu := vram > 0
@@ -101,7 +101,10 @@ func Profiles(f Facts, m hw.Machine) []string {
 		out = append(out, ProfileCache)
 		add(FluxLayers(f, m) > 0 || dense(f) <= vram, flux...)
 	case need > vram+ram && f.CanFlux:
-		out = append(append(out, flux...), ProfileFit)
+		out = append(out, flux...)
+		// Mémoire prise par d'autres applications : « fit » a pu être mesuré rapide quand elle
+		// était libre, et paginerait maintenant en boucle. Il ne doit être ni choisi ni essayé.
+		add(!short(f, m), ProfileFit)
 	case need > vram && gpu && f.moe():
 		add(mtp, ProfileMTP)
 		out = append(out, ProfileFit)
@@ -192,7 +195,7 @@ func FluxRAM(m hw.Machine, f Facts) uint64 {
 	if m.UsableVRAM() <= f.KV+Overhead {
 		keep += f.KV
 	}
-	return m.UsableRAM() - min(m.UsableRAM(), keep)
+	return m.FreeRAM() - min(m.FreeRAM(), keep)
 }
 
 // ContextFor choisit la taille du contexte : la plus grande dont le cache KV reste
