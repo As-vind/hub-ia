@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -20,6 +21,7 @@ type Config struct {
 	Listen    string `json:"listen"`     // un seul port d'entrée
 	ModelsDir string `json:"models_dir"` // dossier surveillé
 	DataDir   string `json:"data_dir"`   // manifestes, journaux, mesures
+	OldModels string `json:"-"`          // dossier des modèles de la version 1, lu sur place
 	Context   int    `json:"context"`    // tokens de contexte ; 0 : choisi selon le modèle et la mémoire
 	KeepAlive string `json:"keep_alive"` // "5m" ; "-1" : ne jamais décharger
 	// "0" : aucun délai. Un chargement lent n'est jamais coupé, un moteur planté est signalé tout de suite.
@@ -66,9 +68,18 @@ type Extra struct {
 	Model   string   `json:"model"`  // nom à envoyer au moteur ; "{id}" par défaut
 }
 
+// DefaultListen : un port à soi, pour tourner à côté d'Ollama, qui occupe 11434.
+const DefaultListen = "127.0.0.1:11435"
+
 func Load(path string) (*Config, error) {
-	c := &Config{Listen: "127.0.0.1:11434", KeepAlive: "15m", LoadTimeout: "0", AutoTune: true, AutoEngine: true, WebSearch: true}
+	c := &Config{Listen: DefaultListen, KeepAlive: "15m", LoadTimeout: "0", AutoTune: true, AutoEngine: true, WebSearch: true}
 	b, err := os.ReadFile(path)
+	old := false
+	if errors.Is(err, fs.ErrNotExist) {
+		if o, e := os.ReadFile(filepath.Join(filepath.Dir(path), oldConfig)); e == nil {
+			b, err, path, old = o, nil, filepath.Join(filepath.Dir(path), oldConfig), true
+		}
+	}
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
@@ -78,6 +89,9 @@ func Load(path string) (*Config, error) {
 		if err := d.Decode(c); err != nil {
 			return nil, fmt.Errorf("%s : %w", path, err)
 		}
+	}
+	if old && strings.HasSuffix(c.Listen, ":11434") { // la version 1 prenait le port d'Ollama
+		c.Listen = strings.TrimSuffix(c.Listen, "11434") + "11435"
 	}
 	return c, nil
 }
@@ -89,10 +103,24 @@ func (c *Config) Resolve() error {
 		return err
 	}
 	if c.ModelsDir == "" {
-		c.ModelsDir = filepath.Join(base, "hub-ia", "models")
+		exe, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		if c.ModelsDir, err = fixedModels(filepath.Dir(exe), base); err != nil {
+			return err
+		}
+		if old := filepath.Join(base, oldName, "models"); isDir(old) {
+			c.OldModels = old
+		}
 	}
 	if c.DataDir == "" {
 		c.DataDir = filepath.Join(base, "hub-ia", "data")
+		old := filepath.Join(base, oldName, "data")
+		if err := adopt(old, c.DataDir); err != nil { // disque plein... : les conversations d'abord
+			fmt.Fprintf(os.Stderr, "%v\nCette fois, Hub-IA travaille dans %s ; la copie sera retentée au prochain lancement.\n", err, old)
+			c.DataDir = old
+		}
 	}
 	for _, p := range []*string{&c.ModelsDir, &c.DataDir} {
 		if *p, err = filepath.Abs(*p); err != nil {
@@ -191,6 +219,8 @@ func ParseKeepAlive(s string) (time.Duration, error) {
 	}
 	return d, nil
 }
+
+func isDir(p string) bool { st, err := os.Stat(p); return err == nil && st.IsDir() }
 
 func exists(p string) bool { st, err := os.Stat(p); return err == nil && !st.IsDir() }
 

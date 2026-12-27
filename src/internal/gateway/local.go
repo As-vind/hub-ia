@@ -122,18 +122,28 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dest := filepath.Join(s.Cfg.ModelsDir, name)
-	if _, err := os.Stat(dest); err == nil {
-		s.fail(w, r, 409, filepath.Base(name)+" est déjà dans le dossier")
+	if st, err := os.Stat(dest); err == nil {
+		msg := filepath.Base(name) + " est déjà dans le dossier"
+		if st.Size() != size {
+			msg += ", mais avec une autre taille : supprimez ou renommez l'ancien, puis recommencez"
+		}
+		s.fail(w, r, 409, msg)
 		return
 	}
 	if free := hw.FreeSpace(s.Cfg.ModelsDir); size <= 0 || uint64(size)+2e9 > free {
 		s.fail(w, r, 507, "pas assez de place sur le disque des modèles")
 		return
 	}
+	part := dest + ".copie"
+	if _, busy := s.copies.LoadOrStore(part, true); busy {
+		s.fail(w, r, 409, filepath.Base(name)+" est déjà en cours de copie")
+		return
+	}
+	defer s.copies.Delete(part)
 	err := os.MkdirAll(filepath.Dir(dest), 0o755)
 	var f *os.File
 	if err == nil {
-		f, err = os.OpenFile(dest+".part", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+		f, err = os.OpenFile(part, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644) // le reste d'une copie interrompue est remplacé
 	}
 	if err != nil {
 		s.fail(w, r, 500, err.Error())
@@ -145,10 +155,10 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 		err = errors.New("copie interrompue")
 	}
 	if err == nil {
-		err = os.Rename(dest+".part", dest)
+		err = os.Rename(part, dest)
 	}
 	if err != nil {
-		os.Remove(dest + ".part")
+		os.Remove(part)
 		s.fail(w, r, 500, err.Error())
 		return
 	}

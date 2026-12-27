@@ -28,6 +28,7 @@ import (
 	"hub-ia/internal/config"
 	"hub-ia/internal/engine"
 	"hub-ia/internal/hub"
+	"hub-ia/internal/hw"
 	"hub-ia/internal/pack"
 	"hub-ia/internal/registry"
 	"hub-ia/internal/router"
@@ -41,6 +42,7 @@ var ui embed.FS
 const maxBody = 256 << 20 // images en base64 comprises
 
 type Server struct {
+	copies  sync.Map // copies en cours vers le dossier des modèles
 	Cfg     *config.Config
 	Reg     *registry.Registry
 	Engines *engine.Manager
@@ -111,6 +113,18 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /vs/rescan", func(w http.ResponseWriter, _ *http.Request) {
 		s.Reg.Rescan()
 		reply(w, 202, map[string]bool{"ok": true})
+	})
+	m.HandleFunc("POST /vs/folder", func(w http.ResponseWriter, r *http.Request) {
+		// Une fenêtre s'ouvre sur ce PC : seulement si on le demande depuis ce PC.
+		if h, _, _ := net.SplitHostPort(r.RemoteAddr); !net.ParseIP(h).IsLoopback() {
+			s.fail(w, r, 403, "le dossier ne s'ouvre que depuis le PC où tourne Hub-IA")
+			return
+		}
+		if err := hw.OpenFolder(s.Cfg.ModelsDir); err != nil {
+			s.fail(w, r, 500, "impossible d'ouvrir le dossier : "+err.Error())
+			return
+		}
+		reply(w, 200, ok)
 	})
 	m.HandleFunc("POST /vs/prefs", s.setPrefs)
 	m.HandleFunc("POST /vs/bench", s.bench)
@@ -570,7 +584,7 @@ func (s *Server) load(w http.ResponseWriter, r *http.Request) {
 func Listen(addr string) (net.Listener, error) {
 	l, err := net.Listen("tcp", addr)
 	if err != nil {
-		return nil, fmt.Errorf("%w\nLe port de %s est sans doute pris par Ollama. Quittez Ollama (icône près de l'horloge), ou changez « listen » dans hub-ia.json", err, addr)
+		return nil, fmt.Errorf("%w\nLe port de %s est déjà pris : Hub-IA est peut-être déjà ouvert. Sinon, changez « listen » dans hub-ia.json", err, addr)
 	}
 	return l, nil
 }

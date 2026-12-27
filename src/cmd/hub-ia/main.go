@@ -30,7 +30,7 @@ import (
 	"hub-ia/internal/web"
 )
 
-const version = "1.0.1"
+const version = "2.0.0"
 
 func main() {
 	if err := run(); err != nil {
@@ -87,7 +87,7 @@ func run() error {
 	mach = engine.Scan(cfg.LlamaServer, mach)
 
 	eng := engine.New(cfg.DataDir, times.KeepAlive, times.Load)
-	reg := &registry.Registry{Held: eng.Held, Dir: cfg.ModelsDir, Data: cfg.DataDir, Context: uint64(cfg.Context), Force: cfg.Engines, Extra: map[string]string{}, LlamaOK: cfg.LlamaServer != "",
+	reg := &registry.Registry{Held: eng.Held, Dir: cfg.ModelsDir, Old: cfg.OldModels, Data: cfg.DataDir, Context: uint64(cfg.Context), Force: cfg.Engines, Extra: map[string]string{}, LlamaOK: cfg.LlamaServer != "",
 		Knows: func(a string) (bool, bool) { return engine.KnowsArch(cfg.LlamaServer, a) }}
 	caps := engine.Caps(cfg.LlamaServer, mach)
 	reg.CanMTP, reg.CanCache = caps["draft-mtp"], caps["--moe-cache-fit"]
@@ -139,7 +139,7 @@ func run() error {
 	}
 	ag.Savoir = know // l'agent peut interroger la base de connaissances
 	hf := hub.New(cfg.HubURL, cfg.DataDir)
-	down := &hub.Downloads{Hub: hf, Models: cfg.ModelsDir, OnDone: reg.Rescan}
+	down := &hub.Downloads{Hub: hf, Models: cfg.ModelsDir, Old: cfg.OldModels, OnDone: reg.Rescan}
 	down.Start()
 	s := &gateway.Server{Cfg: cfg, Reg: reg, Engines: eng, Version: version, Chats: chats, Hub: hf, Web: webClient, Down: down,
 		Agent: ag, Savoir: know, Speech: engine.New(cfg.DataDir, times.KeepAlive, times.Load), Voice: engine.New(cfg.DataDir, times.KeepAlive, times.Load), Side: engine.New(cfg.DataDir, times.KeepAlive, times.Load)}

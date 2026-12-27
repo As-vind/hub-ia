@@ -37,7 +37,15 @@ const (
 )
 
 // voiceDir est caché dans le dossier des modèles : même disque, et ignoré par le balayage.
-func (s *Server) voiceDir() string { return filepath.Join(s.Cfg.ModelsDir, ".voix") }
+func (s *Server) voiceDir() string {
+	d := filepath.Join(s.Cfg.ModelsDir, ".voix")
+	if _, err := os.Stat(d); err != nil && s.Cfg.OldModels != "" {
+		if o := filepath.Join(s.Cfg.OldModels, ".voix"); config.Find("whisper-server", o) != "" { // déjà installée par la version 1
+			return o
+		}
+	}
+	return d
+}
 
 // voiceFiles rend le plus gros modèle, le plus sûr, ou avec fast le plus petit : la page
 // le demande pour une conversation à voix haute quand le gros est trop lent sur ce PC.

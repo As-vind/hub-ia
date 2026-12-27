@@ -40,6 +40,7 @@ type Job struct {
 type Downloads struct {
 	Hub    *Client
 	Models string // dossier des modèles
+	Old    string // dossier de la version 1 : ses téléchargements en plan y reprennent
 	OnDone func()
 
 	mu   sync.Mutex
@@ -54,10 +55,29 @@ type job struct {
 
 func (d *Downloads) root() string { return filepath.Join(d.Models, ".downloads") }
 
+// dir est le dossier de travail d'un téléchargement.
+func (d *Downloads) dir(id string) string {
+	p := filepath.Join(d.root(), id)
+	if d.Old != "" {
+		if _, err := os.Stat(p); err != nil {
+			if o := filepath.Join(d.Old, ".downloads", id); exists(filepath.Join(o, "job.json")) {
+				return o
+			}
+		}
+	}
+	return p
+}
+
+func exists(p string) bool { _, err := os.Stat(p); return err == nil }
+
 // Start relit les téléchargements laissés en plan et les relance, sauf ceux en pause.
 func (d *Downloads) Start() {
 	d.jobs = map[string]*job{}
 	files, _ := filepath.Glob(filepath.Join(d.root(), "*", "job.json"))
+	if d.Old != "" {
+		more, _ := filepath.Glob(filepath.Join(d.Old, ".downloads", "*", "job.json"))
+		files = append(more, files...) // le même nom des deux côtés : le nouveau dossier l'emporte
+	}
 	for _, f := range files {
 		j := &job{}
 		b, _ := os.ReadFile(f)
@@ -65,6 +85,8 @@ func (d *Downloads) Start() {
 			continue
 		}
 		d.jobs[j.ID] = j
+	}
+	for _, j := range d.jobs {
 		if j.Status == "running" {
 			d.launch(j)
 		}
@@ -161,11 +183,11 @@ func (d *Downloads) Remove(id string) error {
 		return errors.New("téléchargement introuvable")
 	}
 	delete(d.jobs, id)
-	return os.RemoveAll(filepath.Join(d.root(), id))
+	return os.RemoveAll(d.dir(id))
 }
 
 func (d *Downloads) save(j *job) error {
-	dir := filepath.Join(d.root(), j.ID)
+	dir := d.dir(j.ID)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
@@ -179,7 +201,7 @@ func (d *Downloads) save(j *job) error {
 
 func (d *Downloads) run(ctx context.Context, j *job, idle chan struct{}) {
 	defer close(idle)
-	dir := filepath.Join(d.root(), j.ID)
+	dir := d.dir(j.ID)
 	var got progress
 	for _, f := range j.Files {
 		name := filepath.Join(dir, path.Base(f.Path))

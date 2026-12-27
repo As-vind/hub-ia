@@ -28,6 +28,14 @@ const (
 	maxItems  = 1 << 24
 )
 
+// PartError : une partie d'un modèle découpé est absente. C'est aussi un ErrTruncated.
+type PartError struct{ Part, Total int }
+
+func (e *PartError) Error() string {
+	return fmt.Sprintf("%v : partie %d/%d absente", ErrTruncated, e.Part, e.Total)
+}
+func (e *PartError) Unwrap() error { return ErrTruncated }
+
 // Info est ce que le routeur a besoin de savoir d'un modèle.
 type Info struct {
 	Version         uint32   `json:"version"`
@@ -119,7 +127,7 @@ func Parts(first string) ([]string, error) {
 	for n := range total {
 		out[n] = filepath.Join(filepath.Dir(first), fmt.Sprintf("%s-%05d-of-%05d.gguf", stem, n+1, total))
 		if _, err := os.Stat(out[n]); err != nil {
-			return nil, fmt.Errorf("%w : partie %d/%d absente", ErrTruncated, n+1, total)
+			return nil, &PartError{n + 1, total}
 		}
 	}
 	return out, nil

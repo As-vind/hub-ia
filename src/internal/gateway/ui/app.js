@@ -661,7 +661,7 @@ async function addModels(models, group) {
     done.add(key); msg.textContent = `Recherche de ${key} sur vos disques...`
     try {
       const r = await api('/vs/locate', {name, size: file.size})
-      if (r.found) { msg.textContent = `${key} est ajouté, sans copie : ${r.path}`; continue }
+      if (r.found) { await follow(r.path, `${key} est utilisé là où il est, sans copie : ${r.path}`); continue }
       const all = name.includes('/') ? group.filter(x => x.name.startsWith(key + '/')) : models.filter(x => x.name === name || x.name.startsWith(key + '-0'))
       const size = all.reduce((s, x) => s + x.file.size, 0)
       msg.replaceChildren(`${key} est introuvable sur les disques de ce PC. Collez son chemin ci-dessus, ou `, btn(`copiez-le (${go(size)})`, () => copy(all, size)))
@@ -670,11 +670,29 @@ async function addModels(models, group) {
   }
 }
 
+// follow attend que le modèle ajouté apparaisse, ou dit pourquoi il n'apparaît pas.
+async function follow(path, said) {
+  const msg = $('lmsg'), norm = p => p.replace(/[\\/]+/g, '/').toLowerCase(), want = norm(path), file = want.split('/').pop()
+  const mine = p => p === want || p.startsWith(want + '/') || want.startsWith(p + '/')
+  for (let i = 0; i < 45; i++) {
+    const m = state.models.find(m => mine(norm(m.path))), n = (state.copying || []).find(n => n.name.toLowerCase() === file)
+    msg.className = m && !m.error && m.decision.engine ? '' : m || n && n.why !== 'copie en cours' ? 'err' : ''
+    if (m) { msg.textContent = m.error ? `${m.id} : ${m.error}` : m.decision.engine ? `${said} Il est prêt : ${m.id}.` : `${m.id} : ${m.decision.reason}`; return }
+    msg.textContent = n ? `${n.name} : ${n.why}.` : said + ' Lecture du modèle...'
+    if (n && n.why !== 'copie en cours') return
+    await sleep(1000)
+  }
+  msg.className = 'err'; msg.textContent = said + ' Mais il n\'apparaît pas : voyez la liste « Sur ce PC » pour la raison.'
+}
+
+$('odir').onclick = () => api('/vs/folder', {}).catch(e => { $('lmsg').className = 'err'; $('lmsg').textContent = e.message })
+$('rescan').onclick = () => api('/vs/rescan', {}).catch(() => {})
+
 function copy(list, size) {
   const msg = $('lmsg')
   let base = 0
   const next = i => {
-    if (i === list.length) { msg.textContent = 'Copie terminée.'; return }
+    if (i === list.length) { follow(state.models_dir + '/' + list[0].name, 'Copie terminée.'); return }
     const {file, name} = list[i], x = new XMLHttpRequest()
     x.open('PUT', `/vs/upload?name=${encodeURIComponent(name)}&size=${file.size}`)
     x.upload.onprogress = e => { msg.textContent = `Copie : ${Math.floor((base + e.loaded) / size * 100)} % de ${go(size)}` }
@@ -721,10 +739,12 @@ function place(d) {
 
 const msgs = {}
 function drawModels() {
-  $('dir').textContent = 'Dossier surveillé : ' + state.models_dir
+  $('dir').textContent = state.models_dir
+  $('old').hidden = !state.old_models_dir
+  if (state.old_models_dir) $('old').textContent = 'Les modèles de la version 1 sont lus aussi, sur place : ' + state.old_models_dir
   const box = $('mine'), out = []
   if (state.colibri_error) out.push(el('p', 'mut', 'colibrì indisponible : ' + state.colibri_error))
-  for (const n of state.copying || []) out.push(el('p', 'mut', 'Copie en cours : ' + n))
+  for (const n of state.copying || []) out.push(el('p', n.why === 'copie en cours' ? 'mut' : 'err small', `${n.name} : ${n.why}.`))
   for (const m of [...state.models, ...state.ollama]) {
     const c = el('div', 'm'), d = m.decision, top = el('div', 'top')
     top.append(el('span', 'name', m.id), el('span', 'mut small', [m.arch, m.quant, go(m.size), m.vision && 'voit les photos', m.speech && 'voix', m.link && 'hors du dossier'].filter(Boolean).join(', ')))

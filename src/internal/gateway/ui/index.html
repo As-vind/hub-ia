@@ -55,14 +55,16 @@
     <div class="page">
       <div id="downloads"></div>
       <h2>Sur ce PC</h2>
-      <p id="dir" class="mut"></p>
+      <p>Dossier de vos modèles : <b id="dir"></b></p>
+      <div class="act"><button type="button" id="odir">Ouvrir le dossier</button><button type="button" id="rescan">Actualiser</button></div>
+      <p id="old" class="mut small" hidden></p>
       <div id="mine"></div>
       <h2>Ajouter depuis Hugging Face</h2>
       <form id="hf" class="row"><input id="hq" aria-label="Recherche" placeholder="Nom d'un modèle, ou adresse huggingface.co"><button class="p">Chercher</button><button type="button" id="suggest">Adaptés à mon PC</button></form>
       <label class="mut check"><input type="checkbox" id="hall"> Montrer aussi les modèles sans version GGUF</label>
       <div id="hits"></div>
       <h2>Ajouter un fichier déjà sur le disque</h2>
-      <p class="mut">Déposez-le n'importe où dans cette page, ou collez son chemin (clic droit, « Copier en tant que chemin d'accès »). Il n'est pas recopié.</p>
+      <p class="mut">Mettez-le dans le dossier ci-dessus, déposez-le n'importe où dans cette page, ou collez son chemin (clic droit, « Copier en tant que chemin d'accès »). S'il est déjà sur ce PC, il est utilisé là où il est, sans copie.</p>
       <form id="lk" class="row"><input id="lp" aria-label="Chemin du modèle" placeholder="D:\modeles\mon-modele.gguf"><button>Ajouter</button></form>
       <p id="lmsg" role="status"></p>
     </div>

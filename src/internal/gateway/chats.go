@@ -707,7 +707,7 @@ func (s *Server) state() map[string]any {
 		o["untested"] = s.untested(m)
 		models = append(models, o)
 	}
-	return map[string]any{"version": s.Version, "models_dir": s.Reg.Dir, "models": models, "copying": s.Reg.Copying(), "ollama": lib,
+	return map[string]any{"version": s.Version, "models_dir": s.Reg.Dir, "models": models, "old_models_dir": s.Cfg.OldModels, "copying": s.Reg.Copying(), "ollama": lib,
 		"machine": mach, "engines": engines, "colibri_error": s.Reg.ToolErr, "voice": s.voiceState(), "speech": s.speechState(), "web_search": s.Cfg.WebSearch, "hf_token": s.Hub.HasToken(), "prefs": s.prefs(), "auto_tune": s.Cfg.AutoTune, "auto_engine": s.Cfg.AutoEngine, "several": mach.Several()}
 }
 

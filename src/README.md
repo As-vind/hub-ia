@@ -1,4 +1,4 @@
-# Hub-IA 1.0 (V1)
+# Hub-IA 2.0
 
 Un dossier de modèles, un port, le bon moteur. Hub-IA examine le PC (carte graphique,
 RAM, processeur, SSD), lit l'en-tête de chaque modèle et choisit seul où le mettre et avec
@@ -8,8 +8,8 @@ quel moteur : `llama-server` (llama.cpp) ou colibrì pour les très gros MoE.
 
 1. Décompresser le zip dans un dossier à vous, par exemple `C:\Hub-IA` (pas « Program Files »,
    où Windows interdit d'ajouter des fichiers). llama.cpp, colibrì et Python sont dedans.
-2. Quitter Ollama, qui occupe le port 11434, puis lancer `hub-ia.exe`.
-3. Ouvrir http://127.0.0.1:11434/, puis « Modèles », « Adaptés à mon PC ».
+2. Lancer `hub-ia.exe`. Ollama peut rester ouvert : il garde le port 11434, Hub-IA prend le 11435.
+3. Ouvrir http://127.0.0.1:11435/, puis « Modèles », « Adaptés à mon PC ».
 
 Avec une carte NVIDIA, Hub-IA télécharge une seule fois son moteur CUDA (750 à 900 Mo, sur la
 page officielle de llama.cpp et de colibrì, contrôlé par empreinte). L'avancement s'affiche dans
@@ -18,6 +18,14 @@ la carte passe par Vulkan, déjà dans le zip.
 
 Pour mettre à jour, décompresser le nouveau zip par-dessus l'ancien, Hub-IA fermé : modèles,
 conversations et configuration restent.
+
+### Venir de VsOllama (version 1)
+
+Hub-IA est le nouveau nom de VsOllama. Au premier lancement, il copie vos conversations et
+réglages de `vsollama\data` vers `hub-ia\data`, dans votre dossier personnel, et continue de lire
+les modèles de `vsollama\models` sans les déplacer. `vsollama.json` sert tant que `hub-ia.json`
+n'existe pas. Rien n'est effacé. **Le port change** : les applications réglées sur 11434 pour
+VsOllama doivent passer sur 11435.
 
 ## Carte NVIDIA : quel moteur
 
@@ -139,10 +147,16 @@ En mode agent, le modèle peut **chercher sur Internet** (outil « recherche »)
 
 ## Vos modèles restent à vous
 
-Placez dans `models` (ou le dossier `models_dir` de la configuration) les modèles déjà
+Placez dans `models`, à côté de `hub-ia.exe` (ou dans `models_dir` de la configuration), les modèles déjà
 téléchargés, dans des sous-dossiers si vous voulez. Ils apparaissent seuls et servent sans
 connexion, même s'ils disparaissent un jour d'Internet. Hub-IA ne les modifie pas ; seul
 « Supprimer du disque », confirmé par un second clic, les efface.
+
+« Ouvrir le dossier », dans la page Modèles, montre l'endroit exact. Un fichier qui n'apparaît pas
+parmi les modèles est cité avec la raison : copie en cours, partie manquante, téléchargement
+incomplet, fichier ouvert par un autre programme, archive à extraire, format non géré.
+
+Ce dossier est dans celui du programme : pensez-y avant de supprimer ou de déplacer Hub-IA.
 
 ## Ce que fait la page
 

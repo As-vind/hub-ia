@@ -53,6 +53,7 @@ type Model struct {
 
 type Registry struct {
 	Dir, Data string
+	Old       string // dossier des modèles de la version 1, lu en plus ; vide : aucun
 	Context   uint64 // 0 : choisi selon le modèle et la machine
 	CanMTP    bool   // options connues du llama-server installé
 	CanCache  bool
@@ -69,7 +70,8 @@ type Registry struct {
 	mu      sync.RWMutex
 	machine hw.Machine
 	models  map[string]*Model
-	pending map[string]string // chemins encore en cours de copie -> empreinte
+	pending map[string]waiting // chemins vus mais pas encore pris
+	notes   []Note             // fichiers qui ne deviendront pas des modèles
 	speeds  map[string]map[string]float64
 	grown   map[string]uint64          // contextes agrandis pour de longues conversations
 	tuned   map[string]map[string]bool // vitesses venant d'un essai, donc comparables entre elles
@@ -79,7 +81,7 @@ type Registry struct {
 
 func (r *Registry) Start(ctx context.Context, m hw.Machine) error {
 	r.machine = m
-	r.models, r.pending = map[string]*Model{}, map[string]string{}
+	r.models, r.pending = map[string]*Model{}, map[string]waiting{}
 	r.speeds, r.tuned = map[string]map[string]float64{}, map[string]map[string]bool{}
 	if b, err := os.ReadFile(r.tunedFile()); err == nil {
 		_ = json.Unmarshal(b, &r.tuned)
@@ -93,7 +95,9 @@ func (r *Registry) Start(ctx context.Context, m hw.Machine) error {
 	if err != nil {
 		return err
 	}
-	r.watchTree(w, r.Dir)
+	for _, d := range r.dirs() {
+		r.watchTree(w, d)
+	}
 	r.scan(true)
 	go r.loop(ctx, w)
 	return nil
@@ -104,6 +108,7 @@ func (r *Registry) Start(ctx context.Context, m hw.Machine) error {
 func (r *Registry) loop(ctx context.Context, w *fsnotify.Watcher) {
 	defer w.Close()
 	wait := time.NewTimer(30 * time.Second)
+	var first time.Time // premier événement depuis le dernier balayage
 	for {
 		select {
 		case <-ctx.Done():
@@ -114,7 +119,12 @@ func (r *Registry) loop(ctx context.Context, w *fsnotify.Watcher) {
 					r.watchTree(w, e.Name)
 				}
 			}
-			wait.Reset(700 * time.Millisecond) // une copie émet des milliers d'événements
+			// Une copie émet des milliers d'événements : on attend une pause, mais pas plus de
+			// 3 s, sinon un long téléchargement voisin cacherait les autres modèles.
+			if first.IsZero() {
+				first = time.Now()
+			}
+			wait.Reset(max(0, min(700*time.Millisecond, 3*time.Second-time.Since(first))))
 			continue
 		case err := <-w.Errors:
 			slog.Warn("surveillance du dossier", "err", err) // tampon débordé : le balayage rattrape
@@ -123,6 +133,7 @@ func (r *Registry) loop(ctx context.Context, w *fsnotify.Watcher) {
 		case <-r.kick:
 		case <-wait.C:
 		}
+		first = time.Time{}
 		if r.scan(false) {
 			wait.Reset(2 * time.Second) // des copies sont en cours : on y revient vite
 		} else {
@@ -166,11 +177,16 @@ type candidate struct {
 	stamp        string
 }
 
-// scan met la liste à jour ; il renvoie true si des fichiers sont encore en cours de copie.
+// scan met la liste à jour ; il renvoie true si un fichier vient de changer et mérite d'être revu vite.
 func (r *Registry) scan(first bool) bool {
 	r.scanMu.Lock()
 	defer r.scanMu.Unlock()
-	found := candidates(r.Dir)
+	var found []candidate
+	var notes []Note
+	for _, d := range r.dirs() {
+		found = append(found, candidates(d)...)
+		notes = append(notes, unusable(d)...)
+	}
 	for _, l := range r.Links() {
 		if c, ok := linked(l); ok {
 			found = append(found, c)
@@ -183,20 +199,29 @@ func (r *Registry) scan(first bool) bool {
 	}
 	r.mu.RUnlock()
 
-	next, pending := map[string]*Model{}, map[string]string{}
+	next, pending := map[string]*Model{}, map[string]waiting{}
+	now, soon := time.Now(), false
 	for _, c := range found {
 		if m := old[c.path]; m != nil && m.stamp == c.stamp {
 			next[m.ID] = m
 			continue
 		}
 		// Un fichier nouveau doit être stable entre deux balayages et ne plus être ouvert en écriture.
-		if (!first && r.pending[c.path] != c.stamp) || slices.ContainsFunc(c.files, beingWritten) {
-			pending[c.path] = c.stamp
+		w := r.pending[c.path]
+		if w.stamp != c.stamp {
+			w.since = now
+		}
+		later := func(why string) {
+			pending[c.path] = waiting{c.stamp, w.since, why}
+			soon = soon || now.Sub(w.since) < 2*settled
+		}
+		if why := hold(c, w, first, now); why != "" {
+			later(why)
 			continue
 		}
 		m, err := r.inspect(c)
-		if errors.Is(err, gguf.ErrTruncated) && time.Since(c.modified) < 10*time.Minute {
-			pending[c.path] = c.stamp
+		if errors.Is(err, gguf.ErrTruncated) {
+			later(cut(err, w, now))
 			continue
 		}
 		if err != nil {
@@ -212,10 +237,10 @@ func (r *Registry) scan(first bool) bool {
 			os.Remove(r.manifest(id))
 		}
 	}
-	r.models, r.pending = next, pending
+	r.models, r.pending, r.notes = next, pending, notes
 	r.mu.Unlock()
 	r.measureDisk()
-	return len(pending) > 0
+	return soon
 }
 
 // measureDisk mesure une fois le disque des modèles, sur le plus gros fichier présent.
@@ -340,7 +365,7 @@ func stat(path, format string, files []string) (candidate, bool) {
 }
 
 func (r *Registry) inspect(c candidate) (*Model, error) {
-	m := &Model{Link: !within(r.Dir, c.path), Path: c.path, Format: c.format, Size: c.size, Modified: c.modified, stamp: c.stamp, ID: r.idFor(c.path)}
+	m := &Model{Link: !r.owns(c.path), Path: c.path, Format: c.format, Size: c.size, Modified: c.modified, stamp: c.stamp, ID: r.idFor(c.path)}
 	var err error
 	switch c.format {
 	case "gguf":
@@ -383,7 +408,7 @@ func (r *Registry) inspectGGUF(m *Model) error {
 	if info.BitNet {
 		m.Format = "bitnet"
 	}
-	if dir := filepath.Dir(m.Path); dir != r.Dir && alone(dir, m.Path) {
+	if dir := filepath.Dir(m.Path); !slices.Contains(r.dirs(), dir) && alone(dir, m.Path) {
 		// Seulement dans le dossier propre au modèle : ailleurs, rien ne dit à qui il appartient.
 		if near, _ := filepath.Glob(filepath.Join(escapeGlob(dir), "*mmproj*.gguf")); len(near) > 0 {
 			m.MMProj = near[0]
@@ -722,15 +747,15 @@ func (r *Registry) List() []*Model {
 	return out
 }
 
-// Copying liste les fichiers vus mais pas encore complets.
-func (r *Registry) Copying() []string {
+// Copying liste les fichiers vus mais pas utilisables, avec la raison.
+func (r *Registry) Copying() []Note {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	out := []string{}
-	for p := range r.pending {
-		out = append(out, filepath.Base(p))
+	out := append([]Note{}, r.notes...)
+	for p, w := range r.pending {
+		out = append(out, Note{filepath.Base(p), w.why})
 	}
-	slices.Sort(out)
+	slices.SortFunc(out, func(a, b Note) int { return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.Why, b.Why)) })
 	return out
 }
 
@@ -797,6 +822,19 @@ func linked(p string) (candidate, bool) {
 	return stat(p, "gguf", files)
 }
 
+// dirs : les dossiers surveillés.
+func (r *Registry) dirs() []string {
+	if r.Old == "" || within(r.Dir, r.Old) || within(r.Old, r.Dir) {
+		return []string{r.Dir}
+	}
+	return []string{r.Dir, r.Old}
+}
+
+// owns : ce chemin est dans un dossier surveillé, ce n'est pas un lien.
+func (r *Registry) owns(p string) bool {
+	return slices.ContainsFunc(r.dirs(), func(d string) bool { return within(d, p) })
+}
+
 func within(dir, p string) bool {
 	rel, err := filepath.Rel(dir, p)
 	return err == nil && filepath.IsLocal(rel)
@@ -837,7 +875,7 @@ func (r *Registry) AddLink(p string) ([]string, error) {
 	r.scanMu.Lock()
 	links := r.Links()
 	for _, x := range paths {
-		if !within(r.Dir, x) && !slices.Contains(links, x) {
+		if !r.owns(x) && !slices.Contains(links, x) {
 			links = append(links, x)
 		}
 	}
@@ -858,7 +896,7 @@ func (r *Registry) Remove(m *Model) error {
 		b, _ := json.MarshalIndent(links, "", " ")
 		return writeFile(r.linkFile(), b)
 	}
-	if !within(r.Dir, m.Path) || m.Path == r.Dir {
+	if !r.owns(m.Path) || slices.Contains(r.dirs(), m.Path) {
 		return errors.New("modèle hors du dossier")
 	}
 	os.RemoveAll(filepath.Join(r.Data, "colibri", m.ID)) // import refait à la demande
@@ -879,7 +917,7 @@ func (r *Registry) Remove(m *Model) error {
 			os.Remove(m.MMProj)
 		}
 	}
-	if d := filepath.Dir(m.Path); d != r.Dir {
+	if d := filepath.Dir(m.Path); !slices.Contains(r.dirs(), d) {
 		os.Remove(d) // n'aboutit que s'il est vide
 	}
 	return nil
