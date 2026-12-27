@@ -33,6 +33,7 @@ import (
 	"hub-ia/internal/registry"
 	"hub-ia/internal/router"
 	"hub-ia/internal/savoir"
+	"hub-ia/internal/update"
 	"hub-ia/internal/web"
 )
 
@@ -42,6 +43,8 @@ var ui embed.FS
 const maxBody = 256 << 20 // images en base64 comprises
 
 type Server struct {
+	Update  *update.Updater
+	Quit    func()   // arrêt propre du programme
 	copies  sync.Map // copies en cours vers le dossier des modèles
 	Cfg     *config.Config
 	Reg     *registry.Registry
@@ -115,9 +118,7 @@ func (s *Server) Handler() http.Handler {
 		reply(w, 202, map[string]bool{"ok": true})
 	})
 	m.HandleFunc("POST /vs/folder", func(w http.ResponseWriter, r *http.Request) {
-		// Une fenêtre s'ouvre sur ce PC : seulement si on le demande depuis ce PC.
-		if h, _, _ := net.SplitHostPort(r.RemoteAddr); !net.ParseIP(h).IsLoopback() {
-			s.fail(w, r, 403, "le dossier ne s'ouvre que depuis le PC où tourne Hub-IA")
+		if !s.here(w, r) { // une fenêtre s'ouvre sur ce PC
 			return
 		}
 		if err := hw.OpenFolder(s.Cfg.ModelsDir); err != nil {
@@ -125,6 +126,38 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		reply(w, 200, ok)
+	})
+	m.HandleFunc("GET /vs/ping", func(w http.ResponseWriter, _ *http.Request) { reply(w, 200, map[string]string{"hub-ia": s.Version}) })
+	m.HandleFunc("POST /vs/quit", func(w http.ResponseWriter, r *http.Request) {
+		if s.here(w, r) {
+			reply(w, 202, ok)
+			go s.Quit()
+		}
+	})
+	m.HandleFunc("POST /vs/search", func(w http.ResponseWriter, r *http.Request) {
+		if err := s.Reg.Look(r.URL.Query().Get("all") != ""); err != nil {
+			s.fail(w, r, 500, err.Error())
+			return
+		}
+		reply(w, 202, ok)
+	})
+	m.HandleFunc("POST /vs/update/check", func(w http.ResponseWriter, r *http.Request) {
+		s.Update.Check(r.Context()) // l'erreur est dans l'état, que la page affiche
+		reply(w, 200, s.Update.State())
+	})
+	m.HandleFunc("POST /vs/update/apply", func(w http.ResponseWriter, r *http.Request) {
+		if !s.here(w, r) {
+			return
+		}
+		if st := s.Engines.State(); st.Active > 0 || st.Loading != "" {
+			s.fail(w, r, 409, "un modèle travaille : attendez la fin de sa réponse, ou arrêtez-la")
+			return
+		}
+		if err := s.Update.Apply(); err != nil {
+			s.fail(w, r, 409, err.Error())
+			return
+		}
+		reply(w, 202, ok)
 	})
 	m.HandleFunc("POST /vs/prefs", s.setPrefs)
 	m.HandleFunc("POST /vs/bench", s.bench)
@@ -141,6 +174,15 @@ func (s *Server) Handler() http.Handler {
 		s.fail(w, r, 501, r.Method+" "+r.URL.Path+" n'est pas géré par cette version de Hub-IA")
 	})
 	return guard(m)
+}
+
+// here : ce qui touche au programme lui-même ne se demande que depuis ce PC.
+func (s *Server) here(w http.ResponseWriter, r *http.Request) bool {
+	if h, _, _ := net.SplitHostPort(r.RemoteAddr); !net.ParseIP(h).IsLoopback() {
+		s.fail(w, r, 403, "possible seulement depuis le PC où tourne Hub-IA")
+		return false
+	}
+	return true
 }
 
 // guard bloque les pages web étrangères : sans lui, n'importe quel site ouvert dans

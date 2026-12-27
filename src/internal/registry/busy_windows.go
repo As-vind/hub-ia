@@ -1,6 +1,18 @@
 package registry
 
-import "golang.org/x/sys/windows"
+import (
+	"io/fs"
+	"syscall"
+
+	"golang.org/x/sys/windows"
+)
+
+// elsewhere : fichier OneDrive resté en ligne. Lire son en-tête ferait tout télécharger.
+func elsewhere(i fs.FileInfo) bool {
+	const offline, onOpen, onRead = 0x1000, 0x40000, 0x400000
+	a, ok := i.Sys().(*syscall.Win32FileAttributeData)
+	return ok && a.FileAttributes&(offline|onOpen|onRead) != 0
+}
 
 // beingWritten : l'Explorateur réserve la taille finale dès le début d'une copie,
 // donc une taille stable ne prouve rien. En revanche il garde le fichier ouvert en

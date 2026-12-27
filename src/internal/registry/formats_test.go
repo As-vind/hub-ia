@@ -31,7 +31,7 @@ func TestFormatsReconnus(t *testing.T) {
 	r := &Registry{Dir: root, Data: t.TempDir()}
 	want := map[string]string{"onnx": "onnx", "mlx": "mlx", "exl3": "exl3", "awq": "safetensors", "sdxl": "checkpoint"}
 	for _, c := range candidates(root) {
-		m, err := r.inspect(c)
+		m, err := r.inspect(c, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

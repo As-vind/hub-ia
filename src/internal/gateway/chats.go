@@ -716,7 +716,7 @@ func (s *Server) live() map[string]any {
 	st := s.Engines.State()
 	st.Expires = time.Time{}
 	free, gpu, cards := s.probe.last()
-	return map[string]any{"running": st, "tune": s.tune.state(), "downloads": s.Down.List(), "ram_free": free, "vram_free": gpu, "cards": cards, "pack": s.Pack.State()}
+	return map[string]any{"running": st, "tune": s.tune.state(), "downloads": s.Down.List(), "ram_free": free, "vram_free": gpu, "cards": cards, "pack": s.Pack.State(), "update": s.Update.State(), "search": s.Reg.SearchState()}
 }
 
 // agentAsked dit si la dernière question est en mode agent.

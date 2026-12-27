@@ -1,10 +1,16 @@
-# Hub-IA 2.0
+# Hub-IA 2.1
 
 Un dossier de modèles, un port, le bon moteur. Hub-IA examine le PC (carte graphique,
 RAM, processeur, SSD), lit l'en-tête de chaque modèle et choisit seul où le mettre et avec
 quel moteur : `llama-server` (llama.cpp) ou colibrì pour les très gros MoE.
 
 ## Démarrer sous Windows
+
+Le plus simple : lancer `hub-ia-setup.exe`. Il n'exige pas d'être administrateur, crée les raccourcis et
+peut lancer Hub-IA avec Windows. Le fichier n'est pas signé : si Windows affiche « Windows a protégé
+votre ordinateur », cliquer sur « Informations complémentaires », puis « Exécuter quand même ».
+
+Sans installer :
 
 1. Décompresser le zip dans un dossier à vous, par exemple `C:\Hub-IA` (pas « Program Files »,
    où Windows interdit d'ajouter des fichiers). llama.cpp, colibrì et Python sont dedans.
@@ -16,8 +22,20 @@ page officielle de llama.cpp et de colibrì, contrôlé par empreinte). L'avance
 « Mon PC » ; une coupure est reprise. En attendant, et pour toujours avec une carte AMD ou Intel,
 la carte passe par Vulkan, déjà dans le zip.
 
-Pour mettre à jour, décompresser le nouveau zip par-dessus l'ancien, Hub-IA fermé : modèles,
-conversations et configuration restent.
+### Mettre à jour
+
+Une fois par jour, Hub-IA demande à GitHub s'il existe une version plus récente ; rien d'autre n'est
+envoyé, et `"check_update": false` l'empêche. Dans « Mon PC », « Installer la mise à jour » télécharge le
+programme, contrôle son empreinte, l'installe et redémarre. Si la nouvelle version ne démarre pas,
+l'ancienne revient toute seule. Rien ne s'installe sans votre clic.
+
+Les moteurs (llama.cpp, colibrì) ne sont pas changés par ce bouton. Pour eux, relancer le dernier
+`hub-ia-setup.exe` : modèles, conversations et configuration restent.
+
+### Désinstaller
+
+Paramètres de Windows, « Applications installées », Hub-IA. Les modèles du dossier `models` sont
+toujours gardés. Les conversations aussi, sauf si vous cochez « Conversations et réglages ».
 
 ### Venir de VsOllama (version 1)
 
@@ -151,6 +169,13 @@ Placez dans `models`, à côté de `hub-ia.exe` (ou dans `models_dir` de la conf
 téléchargés, dans des sous-dossiers si vous voulez. Ils apparaissent seuls et servent sans
 connexion, même s'ils disparaissent un jour d'Internet. Hub-IA ne les modifie pas ; seul
 « Supprimer du disque », confirmé par un second clic, les efface.
+
+**Les modèles rangés ailleurs sont trouvés tout seuls** : LM Studio, Hugging Face, Jan, GPT4All, Msty,
+Téléchargements, Bureau, Documents, autres disques et clés USB. Ils sont utilisés là où ils sont, sans copie ni
+modification. Tout le PC est parcouru au démarrage, les endroits habituels chaque minute, et
+« Chercher sur tout le PC » relance la recherche. « Retirer de la liste » en cache un sans l'effacer.
+Les dossiers de Windows et des programmes sont sautés, comme les fichiers OneDrive restés en ligne.
+`"scan_pc": false` arrête cette recherche.
 
 « Ouvrir le dossier », dans la page Modèles, montre l'endroit exact. Un fichier qui n'apparaît pas
 parmi les modèles est cité avec la raison : copie en cours, partie manquante, téléchargement
@@ -292,3 +317,9 @@ modèle déjà chargé compte comme libre, puisqu'il s'arrête avant le suivant.
 
     go build ./cmd/hub-ia
     go test ./...
+
+## Publier une version
+
+`src/setup/build.sh` prépare `dist/hub-ia.exe` et `dist/hub-ia-setup.exe` (Go et NSIS nécessaires), puis
+`src/setup/publier.sh "Ce qui change"` les publie sur GitHub. Le dépôt doit être public : les PC
+demandent la dernière version sans compte.

@@ -27,10 +27,18 @@ import (
 	"hub-ia/internal/pack"
 	"hub-ia/internal/registry"
 	"hub-ia/internal/savoir"
+	"hub-ia/internal/update"
 	"hub-ia/internal/web"
 )
 
-const version = "2.0.0"
+// Remplacés à la compilation pour les essais (-ldflags -X).
+var (
+	version   = "2.1.0"
+	api, site string
+)
+
+// repo : là où les versions sont publiées ; « update_repo » le remplace.
+const repo = "As-vind/hub-ia"
 
 func main() {
 	if err := run(); err != nil {
@@ -46,12 +54,13 @@ func main() {
 func run() error {
 	exe, _ := os.Executable()
 	cfgPath := flag.String("config", filepath.Join(filepath.Dir(exe), "hub-ia.json"), "fichier de configuration")
+	open := flag.Bool("open", false, "ouvre la page dans le navigateur")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage : hub-ia [-config fichier] [serve | scan]\n  serve  surveille le dossier et ouvre l'API et la page web (par défaut)\n  scan   affiche les modèles et le moteur choisi, puis quitte")
+		fmt.Fprintln(os.Stderr, "usage : hub-ia [-config fichier] [-open] [serve | scan | stop]\n  serve  surveille le dossier et ouvre l'API et la page web (par défaut)\n  scan   affiche les modèles et le moteur choisi, puis quitte\n  stop   ferme proprement le Hub-IA déjà ouvert")
 	}
 	flag.Parse()
 	cmd := flag.Arg(0)
-	if cmd != "" && cmd != "serve" && cmd != "scan" {
+	if cmd != "" && cmd != "serve" && cmd != "scan" && cmd != "stop" {
 		flag.Usage()
 		return fmt.Errorf("commande inconnue : %s", cmd)
 	}
@@ -59,6 +68,18 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if cmd == "stop" {
+		return quit(cfg.Listen)
+	}
+	page := "http://" + update.Local(cfg.Listen) + "/"
+	if v := update.Ping(cfg.Listen); v != "" && cmd != "scan" {
+		fmt.Printf("Hub-IA %s est déjà ouvert : %s\n", v, page)
+		if *open {
+			return hw.Browse(page)
+		}
+		return errors.New("rien d'autre à lancer")
+	}
+	canceled := update.Clean(exe)
 	if err := cfg.Resolve(); err != nil {
 		return err
 	}
@@ -143,6 +164,18 @@ func run() error {
 	down.Start()
 	s := &gateway.Server{Cfg: cfg, Reg: reg, Engines: eng, Version: version, Chats: chats, Hub: hf, Web: webClient, Down: down,
 		Agent: ag, Savoir: know, Speech: engine.New(cfg.DataDir, times.KeepAlive, times.Load), Voice: engine.New(cfg.DataDir, times.KeepAlive, times.Load), Side: engine.New(cfg.DataDir, times.KeepAlive, times.Load)}
+	s.Quit = stop
+	restart := false
+	s.Update = &update.Updater{API: api, Site: site, Repo: or(cfg.UpdateRepo, repo), Version: version, Exe: exe, Restart: func() { restart = true; stop() }}
+	if canceled != "" {
+		s.Update.Fail(canceled)
+	} else if cfg.CheckUpdate {
+		go s.Update.Loop(ctx)
+	}
+	if cfg.ScanPC {
+		go reg.Discover(ctx)
+	}
+	tellWindows(exe)
 	s.Pack = installer(cfg)
 	s.Pack.OnDone = func() {
 		reg.SetCards(engine.Scan(cfg.LlamaServer, reg.Machine()))
@@ -163,7 +196,14 @@ func run() error {
 	fmt.Printf("llama.cpp : %s\ncolibrì : %s\n", or(cfg.LlamaServer, "introuvable"), or(cfg.ColibriDir, reg.ToolErr))
 	fmt.Printf("\nPrêt. Ouvrez http://%s/ dans votre navigateur.\nDéposez un modèle .gguf dans %s pour commencer : il apparaîtra tout seul.\nCette fenêtre n'affiche que le journal ; vous pouvez la laisser de côté.\n", l.Addr(), cfg.ModelsDir)
 
+	if *open {
+		if err := hw.Browse(page); err != nil {
+			slog.Warn("navigateur", "err", err)
+		}
+	}
+	closed := make(chan struct{})
 	go func() {
+		defer close(closed)
 		<-ctx.Done()
 		fmt.Println("arrêt : sauvegarde et libération de la mémoire...")
 		s.Close()
@@ -175,8 +215,31 @@ func run() error {
 	if err := srv.Serve(l); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
+	<-closed
 	s.Close() // au cas où une requête aurait relancé un moteur pendant l'arrêt
+	if restart {
+		return update.Relaunch(exe, os.Args[1:], cfg.Listen, 90*time.Second)
+	}
 	return nil
+}
+
+// quit demande au Hub-IA ouvert de se fermer, et attend que ce soit fait.
+func quit(addr string) error {
+	if update.Ping(addr) == "" {
+		return nil
+	}
+	res, err := http.Post("http://"+update.Local(addr)+"/vs/quit", "application/json", nil)
+	if err != nil {
+		return err
+	}
+	res.Body.Close()
+	for range 60 {
+		if update.Ping(addr) == "" {
+			return nil
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	return errors.New("Hub-IA ne se ferme pas")
 }
 
 // installer ne vise que les moteurs livrés à côté de l'exécutable.

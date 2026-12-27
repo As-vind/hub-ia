@@ -11,6 +11,7 @@ const waiting = s => s === 'waiting'
 
 let state = {models: [], ollama: []}, live = {running: {}, downloads: []}, chats = []
 let cur = '', view = 'chat', chat = null, source = null
+let served = '' // version du programme : après une mise à jour, la page doit suivre
 let picked = localStorage.model || ''
 
 async function api(path, body, method) {
@@ -27,8 +28,8 @@ function listen() {
   source?.close()
   const s = source = new EventSource('/vs/events' + (cur ? '?chat=' + encodeURIComponent(cur) : ''))
   const on = (k, f) => s.addEventListener(k, e => { if (s === source) f(JSON.parse(e.data)) })
-  on('state', d => { state = d; drawModels(); drawPick(); drawPC(); drawVoices(); drawOnline() })
-  on('live', d => { live = d; drawRun(); drawCards(); drawDownloads(); drawStatus() })
+  on('state', d => { state = d; drawModels(); drawPick(); drawPC(); drawVoices(); drawOnline(); drawUpdate(); if (served && served !== d.version) location.reload(); served = d.version })
+  on('live', d => { live = d; drawRun(); drawCards(); drawDownloads(); drawStatus(); drawSearch(); drawUpdate() })
   on('chats', d => { chats = d; drawChats() })
   on('chat', d => { chat = d; drawChat() })
   on('delta', addDelta)
@@ -686,7 +687,35 @@ async function follow(path, said) {
 }
 
 $('odir').onclick = () => api('/vs/folder', {}).catch(e => { $('lmsg').className = 'err'; $('lmsg').textContent = e.message })
-$('rescan').onclick = () => api('/vs/rescan', {}).catch(() => {})
+const look = all => api('/vs/search' + (all ? '?all=1' : ''), {}).catch(e => { $('lookmsg').textContent = e.message })
+$('look').onclick = () => { api('/vs/rescan', {}).catch(() => {}); look() }
+$('back').onclick = () => look(1)
+
+function drawSearch() {
+  const s = live.search || {}
+  $('look').disabled = !!s.running
+  $('back').hidden = !s.hidden
+  $('back').textContent = `Remettre les modèles retirés (${s.hidden})`
+  const n = s.found ? `${s.found} modèle${s.found > 1 ? 's' : ''} trouvé${s.found > 1 ? 's' : ''} ailleurs sur ce PC, utilisé${s.found > 1 ? 's' : ''} sur place.` : ''
+  $('lookmsg').textContent = s.running ? `Recherche de modèles dans ${s.where}... ${n}` : n
+}
+
+function drawUpdate() {
+  const u = live.update || {}, box = $('upd'), busy = ['checking', 'downloading', 'ready'].includes(u.status)
+  $('up-badge').hidden = u.status !== 'available'
+  const is = JSON.stringify(u) + state.version
+  if (box.dataset.is === is) return
+  box.dataset.is = is
+  const kids = [el('p', '', `Hub-IA ${state.version || ''}` + ({checking: ', vérification...', current: ', à jour.', available: `. La version ${u.latest} est disponible.`, downloading: `. Téléchargement de la ${u.latest} : ${Math.floor((u.done || 0) / Math.max(1, u.total) * 100)} %`, ready: `. Redémarrage en version ${u.latest}, la page revient toute seule.`}[u.status] || '.'))]
+  if (u.status === 'available' && u.notes) kids.push(el('div', 'mut small pre', u.notes))
+  if (u.error) kids.push(el('p', 'err', u.error))
+  const act = el('div', 'act'), say = el('p', 'err'), go = (k, b) => api('/vs/update/' + k, {}).catch(e => { b.disabled = false; say.textContent = e.message })
+  if (u.status === 'available') {
+    act.append(btn('Installer la mise à jour', e => { e.target.disabled = true; go('apply', e.target) }, 'p'))
+    const a = el('a', '', 'Voir sur GitHub'); a.href = u.page; a.target = '_blank'; a.rel = 'noopener'; act.append(a)
+  } else if (!busy) act.append(btn('Chercher une mise à jour', e => { e.target.disabled = true; go('check', e.target) }))
+  kids.push(act, say); box.replaceChildren(...kids)
+}
 
 function copy(list, size) {
   const msg = $('lmsg')
@@ -779,7 +808,7 @@ function drawModels() {
     if (tried.length > 1) { const t = el('details'); t.append(el('summary', 'small', 'Réglages essayés'), el('div', 'small', tried.map(([k, v]) => k + ' : ' + (v < 0 ? 'ne démarre pas ici' : num(v) + ' tok/s')).join('\n'))); c.append(t) }
     c.append(say); out.push(c)
   }
-  if (!state.models.length && !state.ollama.length) out.push(el('p', '', 'Aucun modèle pour l\'instant.'))
+  if (!state.models.length && !state.ollama.length) out.push(el('p', '', live.search?.running ? 'Aucun modèle pour l\'instant, la recherche sur ce PC continue.' : 'Aucun modèle sur ce PC pour l\'instant.'))
   box.replaceChildren(...out)
 }
 

@@ -41,7 +41,10 @@ type Config struct {
 
 	AutoEngine bool `json:"auto_engine"` // faux : ne pas télécharger seul le moteur CUDA d'une carte NVIDIA
 
-	WebSearch bool `json:"web_search"` // faux : aucune recherche sur Internet, quoi que dise la page
+	ScanPC      bool   `json:"scan_pc"`      // faux : ne chercher aucun modèle hors du dossier
+	CheckUpdate bool   `json:"check_update"` // faux : ne jamais demander à GitHub s'il y a une version plus récente
+	UpdateRepo  string `json:"update_repo"`  // « propriétaire/dépôt » GitHub des versions
+	WebSearch   bool   `json:"web_search"`   // faux : aucune recherche sur Internet, quoi que dise la page
 
 	WhisperServer string `json:"whisper_server"` // whisper-server(.exe) ; installé depuis la page sinon
 	WhisperModel  string `json:"whisper_model"`  // ggml-*.bin
@@ -72,7 +75,7 @@ type Extra struct {
 const DefaultListen = "127.0.0.1:11435"
 
 func Load(path string) (*Config, error) {
-	c := &Config{Listen: DefaultListen, KeepAlive: "15m", LoadTimeout: "0", AutoTune: true, AutoEngine: true, WebSearch: true}
+	c := &Config{Listen: DefaultListen, KeepAlive: "15m", LoadTimeout: "0", AutoTune: true, AutoEngine: true, WebSearch: true, ScanPC: true, CheckUpdate: true}
 	b, err := os.ReadFile(path)
 	old := false
 	if errors.Is(err, fs.ErrNotExist) {

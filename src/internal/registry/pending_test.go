@@ -48,6 +48,7 @@ func registry(t *testing.T) *Registry {
 	r.models, r.pending = map[string]*Model{}, map[string]waiting{}
 	r.speeds, r.tuned = map[string]map[string]float64{}, map[string]map[string]bool{}
 	r.machine, r.kick = hw.Machine{OS: "linux", RAM: 16e9, DiskReal: true}, make(chan struct{}, 1)
+	r.look, r.Places, r.Drives = make(chan struct{}, 1), []string{}, []string{}
 	return r
 }
 

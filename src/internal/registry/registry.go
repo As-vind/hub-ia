@@ -65,6 +65,8 @@ type Registry struct {
 	Held      func() uint64                        // RAM du moteur en marche, rendue avant le chargement suivant
 	Tool      *colibri.Tool                        // nil : pas de colibrì
 	ToolErr   string
+	Places    []string // où chercher souvent, et Drives une fois ; nil : tout le PC
+	Drives    []string
 
 	scanMu  sync.Mutex // un seul balayage à la fois
 	mu      sync.RWMutex
@@ -76,6 +78,8 @@ type Registry struct {
 	grown   map[string]uint64          // contextes agrandis pour de longues conversations
 	tuned   map[string]map[string]bool // vitesses venant d'un essai, donc comparables entre elles
 	kick    chan struct{}
+	look    chan struct{} // recherche complète demandée
+	search  Search
 	probed  bool
 }
 
@@ -86,7 +90,7 @@ func (r *Registry) Start(ctx context.Context, m hw.Machine) error {
 	if b, err := os.ReadFile(r.tunedFile()); err == nil {
 		_ = json.Unmarshal(b, &r.tuned)
 	}
-	r.kick = make(chan struct{}, 1)
+	r.kick, r.look = make(chan struct{}, 1), make(chan struct{}, 1)
 	if b, err := os.ReadFile(r.speedFile()); err == nil {
 		_ = json.Unmarshal(b, &r.speeds)
 	}
@@ -187,11 +191,7 @@ func (r *Registry) scan(first bool) bool {
 		found = append(found, candidates(d)...)
 		notes = append(notes, unusable(d)...)
 	}
-	for _, l := range r.Links() {
-		if c, ok := linked(l); ok {
-			found = append(found, c)
-		}
-	}
+	found = append(found, r.extras(found)...)
 	r.mu.RLock()
 	old := map[string]*Model{}
 	for _, m := range r.models {
@@ -219,7 +219,7 @@ func (r *Registry) scan(first bool) bool {
 			later(why)
 			continue
 		}
-		m, err := r.inspect(c)
+		m, err := r.inspect(c, next)
 		if errors.Is(err, gguf.ErrTruncated) {
 			later(cut(err, w, now))
 			continue
@@ -364,8 +364,8 @@ func stat(path, format string, files []string) (candidate, bool) {
 	return c, true
 }
 
-func (r *Registry) inspect(c candidate) (*Model, error) {
-	m := &Model{Link: !r.owns(c.path), Path: c.path, Format: c.format, Size: c.size, Modified: c.modified, stamp: c.stamp, ID: r.idFor(c.path)}
+func (r *Registry) inspect(c candidate, next map[string]*Model) (*Model, error) {
+	m := &Model{Link: !r.owns(c.path), Path: c.path, Format: c.format, Size: c.size, Modified: c.modified, stamp: c.stamp, ID: r.idFor(c.path, next)}
 	var err error
 	switch c.format {
 	case "gguf":
@@ -461,16 +461,24 @@ func alone(dir, model string) bool {
 	return true
 }
 
-func (r *Registry) idFor(path string) string {
-	name := filepath.Base(path)
+// idFor donne un nom court et unique, y compris parmi les modèles du balayage en cours.
+func (r *Registry) idFor(path string, next map[string]*Model) string {
+	name := label(path)
 	if stem, _, _, ok := gguf.SplitName(path); ok {
 		name = stem
 	}
 	id := slug(strings.TrimSuffix(strings.TrimSuffix(name, ".gguf"), ".safetensors"))
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	if o := r.models[id]; o != nil && o.Path != path {
+	taken := func(id string) bool {
+		a, b := r.models[id], next[id]
+		return a != nil && a.Path != path || b != nil && b.Path != path
+	}
+	if taken(id) {
 		id = slug(filepath.Base(filepath.Dir(path)) + "-" + id)
+	}
+	for base, n := id, 2; taken(id); n++ {
+		id = fmt.Sprintf("%s-%d", base, n)
 	}
 	return id
 }
@@ -801,11 +809,7 @@ func (r *Registry) With(m *Model, eng, profile string) (*Model, error) {
 
 func (r *Registry) linkFile() string { return filepath.Join(r.Data, "links.json") }
 
-func (r *Registry) Links() (l []string) {
-	b, _ := os.ReadFile(r.linkFile())
-	_ = json.Unmarshal(b, &l)
-	return l
-}
+func (r *Registry) Links() []string { return readList(r.linkFile()) }
 
 func linked(p string) (candidate, bool) {
 	st, err := os.Stat(p)
@@ -879,8 +883,10 @@ func (r *Registry) AddLink(p string) ([]string, error) {
 			links = append(links, x)
 		}
 	}
-	b, _ := json.MarshalIndent(links, "", " ")
-	err = writeFile(r.linkFile(), b)
+	err = writeList(r.linkFile(), links)
+	if hidden := readList(r.hiddenFile()); err == nil && len(hidden) > 0 { // redemandé : il n'est plus caché
+		err = writeList(r.hiddenFile(), slices.DeleteFunc(hidden, func(p string) bool { return slices.Contains(paths, p) }))
+	}
 	r.scanMu.Unlock()
 	r.Rescan()
 	return paths, err
@@ -893,8 +899,11 @@ func (r *Registry) Remove(m *Model) error {
 	defer r.scanMu.Unlock()
 	if m.Link {
 		links := slices.DeleteFunc(r.Links(), func(p string) bool { return p == m.Path })
-		b, _ := json.MarshalIndent(links, "", " ")
-		return writeFile(r.linkFile(), b)
+		hidden := readList(r.hiddenFile())
+		if !slices.Contains(hidden, m.Path) { // sinon la recherche le remettrait aussitôt
+			hidden = append(hidden, m.Path)
+		}
+		return errors.Join(writeList(r.linkFile(), links), writeList(r.hiddenFile(), hidden))
 	}
 	if !r.owns(m.Path) || slices.Contains(r.dirs(), m.Path) {
 		return errors.New("modèle hors du dossier")
