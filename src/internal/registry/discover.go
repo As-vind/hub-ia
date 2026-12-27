@@ -263,6 +263,9 @@ func (r *Registry) extras(have []candidate) (out []candidate) {
 			take(c)
 		}
 	}
+	if r.Stay {
+		return out
+	}
 	hidden, n := readList(r.hiddenFile()), 0
 	for _, p := range readList(r.foundFile()) {
 		if r.owns(p) || paths[p] || slices.Contains(hidden, p) {

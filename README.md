@@ -327,6 +327,7 @@ Tout ce qui suit est choisi seul à l'ajout d'un modèle, selon la carte, la RAM
 | Partage carte, RAM, SSD | le modèle dépasse la carte ou la mémoire | il démarre au lieu d'échouer |
 | Cache d'experts (llama.cpp, colibrì) | gros modèles MoE | seuls les experts utiles restent en mémoire |
 | Contexte compressé sur 8 bits | tout ne tient pas à la meilleure place | mémoire de conversation presque divisée par deux |
+| Contexte ajusté à la mémoire libre | à chaque chargement | il ne chasse plus les poids vers le SSD, puis grandit avec la conversation |
 | Cache d'anciennes conversations plafonné | toujours | jusqu'à 8 Go de RAM rendus au reste du PC |
 | Prédiction par reprise | la réponse recopie du texte (code corrigé, citation) | même réponse, plus vite |
 | Prédiction du modèle (MTP) | le fichier la contient | plusieurs mots par passage |

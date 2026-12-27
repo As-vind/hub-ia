@@ -32,7 +32,7 @@ func processes(add func(string, uint64)) {
 		c.size = uint32(unsafe.Sizeof(c))
 		if r, _, _ := getProcessMemoryInfo.Call(uintptr(h), uintptr(unsafe.Pointer(&c)), uintptr(c.size)); r != 0 {
 			// La part privée encore en RAM : ni fichiers partagés, ni ce qui dort dans le fichier d'échange.
-			add(strings.TrimSuffix(strings.TrimSuffix(windows.UTF16ToString(e.ExeFile[:]), ".exe"), ".EXE"), uint64(min(c.private, c.workingSet)))
+			add(strings.TrimSuffix(strings.TrimSuffix(windows.UTF16ToString(e.ExeFile[:]), ".exe"), ".EXE"), uint64(min(max(c.private, c.page), c.workingSet)))
 		}
 		windows.CloseHandle(h)
 	}

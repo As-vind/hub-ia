@@ -201,9 +201,10 @@ func FluxRAM(m hw.Machine, f Facts) uint64 {
 
 // ContextFor choisit la taille du contexte : la plus grande dont le cache KV reste
 // petit devant la mémoire et ne fait pas déborder le modèle. Un contexte trop court
-// coupe une longue analyse avant sa fin.
+// coupe une longue analyse avant sa fin. La mémoire libre compte, pas la totale : quand elle
+// manque, un grand contexte vide prendrait la place des poids. Grow l'agrandit au besoin.
 func ContextFor(i *gguf.Info, m hw.Machine) uint64 {
-	vram, all := m.UsableVRAM(), m.UsableVRAM()+m.UsableRAM()
+	vram, all := m.UsableVRAM(), m.UsableVRAM()+m.FreeRAM()
 	const least = 8192
 	place := func(ctx uint64) int { // 0 : carte, 1 : carte + RAM, 2 : déborde
 		switch need := i.TotalBytes + i.KVBytes(ctx) + Overhead; {

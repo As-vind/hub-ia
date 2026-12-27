@@ -109,7 +109,7 @@ func run() error {
 	mach = engine.Scan(cfg.LlamaServer, mach)
 
 	eng := engine.New(cfg.DataDir, times.KeepAlive, times.Load)
-	reg := &registry.Registry{Held: eng.Held, Dir: cfg.ModelsDir, Old: cfg.OldModels, Data: cfg.DataDir, Context: uint64(cfg.Context), Force: cfg.Engines, Extra: map[string]string{}, LlamaOK: cfg.LlamaServer != "",
+	reg := &registry.Registry{Stay: !cfg.ScanPC, Held: eng.Held, Dir: cfg.ModelsDir, Old: cfg.OldModels, Data: cfg.DataDir, Context: uint64(cfg.Context), Force: cfg.Engines, Extra: map[string]string{}, LlamaOK: cfg.LlamaServer != "",
 		Knows: func(a string) (bool, bool) { return engine.KnowsArch(cfg.LlamaServer, a) }}
 	caps := engine.Caps(cfg.LlamaServer, mach)
 	reg.CanMTP, reg.CanCache = caps["draft-mtp"], caps["--moe-cache-fit"]

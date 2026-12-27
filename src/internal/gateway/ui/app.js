@@ -693,7 +693,7 @@ $('back').onclick = () => look(1)
 
 function drawSearch() {
   const s = live.search || {}
-  $('look').disabled = !!s.running
+  $('look').disabled = !!s.running; $('look').hidden = !state.scan_pc
   $('back').hidden = !s.hidden
   $('back').textContent = `Remettre les modèles retirés (${s.hidden})`
   const n = s.found ? `${s.found} modèle${s.found > 1 ? 's' : ''} trouvé${s.found > 1 ? 's' : ''} ailleurs sur ce PC, utilisé${s.found > 1 ? 's' : ''} sur place.` : ''

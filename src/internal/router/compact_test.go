@@ -3,6 +3,7 @@ package router
 import (
 	"testing"
 
+	"hub-ia/internal/gguf"
 	"hub-ia/internal/hw"
 )
 
@@ -65,5 +66,21 @@ func TestLevels(t *testing.T) {
 		if b, n := pick(c.total, c.params); b != c.best || n != c.n {
 			t.Errorf("%s : %s, %d niveaux", c.name, b, n)
 		}
+	}
+}
+
+// Le contexte suit la mémoire libre : vide, il ne doit pas chasser les poids vers le SSD.
+func TestContextFollowsFreeRAM(t *testing.T) {
+	i := &gguf.Info{Arch: "qwen2", TotalBytes: 1.1e9, Layers: 28, Heads: 12, HeadsKV: 2, Embedding: 1536, ContextLength: 32768}
+	m := hw.Machine{OS: "linux", RAM: 16e9}
+	if c := ContextFor(i, m); c != 32768 {
+		t.Error("mémoire libre :", c)
+	}
+	m.RAMAvail = 1.95e9
+	c := ContextFor(i, m)
+	f := FactsOf(i, c)
+	f.CanKV8, f.CanFlux = true, true
+	if d := Decide(f, m); c != 8192 || d.Mode != ModeRAM {
+		t.Errorf("mémoire occupée : contexte %d, %+v", c, d)
 	}
 }

@@ -78,6 +78,11 @@ func TestDiscover(t *testing.T) {
 	if refresh(); r.Get("mistral") == nil {
 		t.Error("remis, mais absent")
 	}
+	r.Stay = true
+	if r.scan(false); len(ids(r)) != 1 {
+		t.Error("recherche interdite :", ids(r))
+	}
+	r.Stay = false
 	os.Remove(m.Path)
 	if refresh(); r.Get("mistral") != nil || slices.Contains(readList(r.foundFile()), m.Path) {
 		t.Error("effacé du disque, mais encore là")

@@ -66,6 +66,7 @@ type Registry struct {
 	Held      func() uint64                        // RAM du moteur en marche, rendue avant le chargement suivant
 	Tool      *colibri.Tool                        // nil : pas de colibrì
 	ToolErr   string
+	Stay      bool     // ne montrer aucun modèle trouvé hors du dossier
 	Places    []string // où chercher souvent, et Drives une fois ; nil : tout le PC
 	Drives    []string
 
@@ -162,6 +163,9 @@ func (r *Registry) watchTree(w *fsnotify.Watcher, root string) {
 // le fichier : appelé juste avant un chargement pour que l'avertissement « trop gros » soit à jour.
 func (r *Registry) Reassess(name string) {
 	if m := r.Get(name); m != nil {
+		if m.GGUF != nil && m.Error == "" {
+			r.resize(m)
+		}
 		r.redecide(m.ID) // sur une copie : un *Model publié est lu sans verrou
 	}
 }
@@ -611,16 +615,22 @@ func (r *Registry) SetCards(m hw.Machine) {
 	r.mu.Unlock()
 	for _, o := range r.List() {
 		if o.GGUF != nil {
-			m := *o
-			m.Context = max(cmp.Or(r.Context, router.ContextFor(o.GGUF, r.Machine())), r.grown[o.ID])
-			m.facts.KV = router.FactsOf(o.GGUF, m.Context).KV
-			r.mu.Lock()
-			if r.models[m.ID] == o {
-				r.models[m.ID] = &m
-			}
-			r.mu.Unlock()
+			r.resize(o)
 		}
 		r.redecide(o.ID)
+	}
+}
+
+// resize revoit la taille du contexte, d'après la mémoire libre du moment.
+func (r *Registry) resize(o *Model) {
+	mach := r.Machine()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	m := *o
+	m.Context = max(cmp.Or(r.Context, router.ContextFor(o.GGUF, mach)), r.grown[o.ID])
+	m.facts.KV = router.FactsOf(o.GGUF, m.Context).KV
+	if r.models[m.ID] == o {
+		r.models[m.ID] = &m
 	}
 }
 
