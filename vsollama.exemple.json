@@ -1,0 +1,29 @@
+{
+  "listen": "127.0.0.1:11434",
+  "models_dir": "D:\\models",
+  "context": 0,
+  "keep_alive": "15m",
+  "colibri_gpu": "auto",
+  "force_engine": {},
+  "extra_engines": [
+    {
+      "name": "bitnet.cpp",
+      "formats": [
+        "bitnet"
+      ],
+      "command": [
+        "C:\\BitNet\\build\\bin\\Release\\llama-server.exe",
+        "-m",
+        "{model}",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "{port}",
+        "-c",
+        "{ctx}"
+      ]
+    }
+  ],
+  "auto_tune": true,
+  "auto_engine": true
+}
