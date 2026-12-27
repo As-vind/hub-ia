@@ -29,7 +29,7 @@ function listen() {
   const s = source = new EventSource('/vs/events' + (cur ? '?chat=' + encodeURIComponent(cur) : ''))
   const on = (k, f) => s.addEventListener(k, e => { if (s === source) f(JSON.parse(e.data)) })
   on('state', d => { state = d; drawModels(); drawPick(); drawPC(); drawVoices(); drawOnline(); drawUpdate(); if (served && served !== d.version) location.reload(); served = d.version })
-  on('live', d => { live = d; drawRun(); drawCards(); drawDownloads(); drawStatus(); drawSearch(); drawUpdate() })
+  on('live', d => { live = d; drawRun(); drawCards(); drawDownloads(); drawStatus(); drawSearch(); drawUpdate(); drawJobs() })
   on('chats', d => { chats = d; drawChats() })
   on('chat', d => { chat = d; drawChat() })
   on('delta', addDelta)
@@ -804,12 +804,54 @@ function drawModels() {
       try { await api('/vs/models/remove', {model: m.id}) } catch (x) { tell(x.message) }
     }))
     c.append(act)
+    if (m.levels?.length) c.append(squeezer(m, tell))
+    if (d?.engine && !m.speech) act.append(btn('Petit examen', () => api('/vs/exam', {model: m.id}).then(() => tell('Examen lancé : 12 questions.'), e => tell(e.message))))
+    if (m.exam) {
+      const x = m.exam, t = el('details')
+      t.append(el('summary', 'small', `Petit examen : ${x.good} sur ${x.total}` + (x.speed ? `, ${num(x.speed)} tok/s` : '')), ...(x.missed || []).map(q => el('div', 'mut small', q))); c.append(t)
+    }
     const tried = Object.entries(m.speeds || {})
     if (tried.length > 1) { const t = el('details'); t.append(el('summary', 'small', 'Réglages essayés'), el('div', 'small', tried.map(([k, v]) => k + ' : ' + (v < 0 ? 'ne démarre pas ici' : num(v) + ' tok/s')).join('\n'))); c.append(t) }
     c.append(say); out.push(c)
   }
   if (!state.models.length && !state.ollama.length) out.push(el('p', '', live.search?.running ? 'Aucun modèle pour l\'instant, la recherche sur ce PC continue.' : 'Aucun modèle sur ce PC pour l\'instant.'))
   box.replaceChildren(...out)
+}
+
+// Compression : l'original reste, la version légère s'ajoute à côté.
+function squeezer(m, tell) {
+  const t = el('details'), best = m.levels.find(l => l.best) || m.levels[0], sel = el('select')
+  sel.setAttribute('aria-label', 'Niveau de compression')
+  const where = {gpu: 'tient sur la carte', ram: 'tient en mémoire', '': 'dépasse encore la mémoire'}
+  for (const l of m.levels) { const o = el('option', '', `${l.name}, ${go(l.size)} : ${l.note}, ${where[l.fits]}` + (l.best ? ' (conseillé ici)' : '')); o.value = l.name; o.selected = l === best; sel.append(o) }
+  t.append(el('summary', '', `Compresser ce modèle : ${go(m.size)} → ${go(best.size)}`), el('p', 'mut small', 'Plus léger, donc plus rapide sur un PC modeste. L\'original n\'est pas touché : comparez avec le petit examen, puis supprimez celui dont vous ne voulez plus.'), sel,
+    btn('Compresser', () => api('/vs/compress', {model: m.id, level: sel.value}).then(() => tell(''), e => tell(e.message)), 'p'))
+  t.open = opened.has(m.id); t.ontoggle = () => t.open ? opened.add(m.id) : opened.delete(m.id)
+  return t
+}
+const opened = new Set()
+
+function drawJobs() {
+  const z = live.compress || {}, x = live.exam || {}, out = [], is = JSON.stringify([z, x]), box = $('jobs')
+  if (box.dataset.is === is) return
+  box.dataset.is = is
+  const bar = p => { const b = el('div', 'bar'), s = el('span'); s.style.cssText = `background:var(--acc);width:${p}%`; b.append(s); return b }
+  if (z.status === 'tool' || z.status === 'running') out.push(el('p', '', `Compression de ${z.model} en ${z.level} : ${z.done} %`), bar(z.done), btn('Arrêter', () => api('/vs/compress/stop', {})))
+  if (z.status === 'done') out.push(el('p', '', `${z.result} est prêt : ${go(z.after)} au lieu de ${go(z.before)}. L'original est gardé.`))
+  if (z.status === 'stopped') out.push(el('p', 'mut', 'Compression arrêtée, rien n\'a changé.'))
+  if (z.status === 'error') out.push(el('p', 'err', 'Compression impossible : ' + z.error))
+  if (x.model) out.push(el('p', '', `Petit examen de ${x.model} : question ${Math.min(x.done + 1, x.total)} sur ${x.total}`), bar(x.done / x.total * 100), btn('Arrêter', () => api('/vs/exam/stop', {})))
+  if (x.error) out.push(el('p', 'err', 'Examen arrêté. ' + x.error))
+  box.replaceChildren(...out)
+}
+
+$('apps-go').onclick = async () => {
+  const box = $('apps')
+  try {
+    const l = await api('/vs/apps'), t = el('dl')
+    for (const a of l) t.append(el('dt', '', a.name), el('dd', '', go(a.ram)))
+    box.replaceChildren(l.length ? t : el('p', '', 'Aucun programme n\'occupe plus de 100 Mo.')); $('apps-go').textContent = 'Actualiser'
+  } catch (e) { box.replaceChildren(el('p', 'err', e.message)) }
 }
 
 function drawRun() {

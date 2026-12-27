@@ -704,7 +704,7 @@ func (s *Server) state() map[string]any {
 		var o map[string]any
 		json.Unmarshal(b, &o)
 		o["speeds"] = s.Reg.Speeds(m.ID)
-		o["untested"] = s.untested(m)
+		o["untested"], o["levels"], o["exam"] = s.untested(m), s.levels(m), s.exam(m.ID)
 		models = append(models, o)
 	}
 	return map[string]any{"version": s.Version, "models_dir": s.Reg.Dir, "models": models, "old_models_dir": s.Cfg.OldModels, "copying": s.Reg.Copying(), "ollama": lib,
@@ -716,7 +716,7 @@ func (s *Server) live() map[string]any {
 	st := s.Engines.State()
 	st.Expires = time.Time{}
 	free, gpu, cards := s.probe.last()
-	return map[string]any{"running": st, "tune": s.tune.state(), "downloads": s.Down.List(), "ram_free": free, "vram_free": gpu, "cards": cards, "pack": s.Pack.State(), "update": s.Update.State(), "search": s.Reg.SearchState()}
+	return map[string]any{"running": st, "tune": s.tune.state(), "downloads": s.Down.List(), "ram_free": free, "vram_free": gpu, "cards": cards, "pack": s.Pack.State(), "update": s.Update.State(), "search": s.Reg.SearchState(), "compress": s.Squeeze.State(), "exam": s.exams.state()}
 }
 
 // agentAsked dit si la dernière question est en mode agent.

@@ -97,6 +97,36 @@ func Choose(cards []hw.GPU) (b Build, why string) {
 	return b, fmt.Sprintf("pilote NVIDIA %.2f trop ancien pour CUDA : prenez le dernier sur nvidia.com, puis relancez Hub-IA. En attendant, la carte passe par Vulkan", driver)
 }
 
+// quantize : l'outil de compression de llama.cpp. Il se sert des bibliothèques de llama-server,
+// donc de la même version exacte.
+var quantize = File{Name: "llama-b13665-bin-win-cpu-x64.zip", Size: 27763191, SHA: "9a0ff002897762f7b34addbd3db21062c21d794197024d5fc8156325374348be",
+	Keep: []string{"llama-quantize-impl.dll", "llama-quantize.exe"}}
+
+// Quantize rend le chemin de llama-quantize, à côté de llama-server. L'installeur le livre ; une
+// installation mise à jour par la page le reçoit ici, une fois.
+func (i *Installer) Quantize(ctx context.Context, server string) (string, error) {
+	dir := filepath.Dir(server)
+	for _, n := range []string{"llama-quantize.exe", "llama-quantize"} {
+		if server != "" && has(dir, n, 0) && (n != quantize.Keep[1] || has(dir, quantize.Keep[0], 0)) {
+			return filepath.Join(dir, n), nil
+		}
+	}
+	if i.Llama == "" {
+		return "", errors.New("llama-quantize est absent, à côté de llama-server. Il est livré avec llama.cpp")
+	}
+	file, mine, err := i.fetch(ctx, quantize, func(int64) {})
+	if err != nil {
+		return "", err
+	}
+	if err := unzip(file, i.Llama, quantize.Keep); err != nil {
+		return "", err
+	}
+	if mine {
+		os.Remove(file)
+	}
+	return filepath.Join(i.Llama, quantize.Keep[1]), nil
+}
+
 // State est ce que la page montre.
 type State struct {
 	Status string `json:"status"` // "", "running", "done", "error", "stopped"

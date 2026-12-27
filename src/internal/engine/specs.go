@@ -122,6 +122,13 @@ func profileArgs(exe string, d router.Decision, mach hw.Machine) (a []string) {
 	add("--timeout", "31536000") // une réponse lente n'est jamais coupée
 	add("--sse-ping-interval", "15")
 	a = append(a, cardArgs(caps, d, mach)...)
+	if d.KV8 {
+		add("--cache-type-k", "q8_0")
+		add("--cache-type-v", "q8_0")
+	}
+	if d.CacheRAM > 0 && !isFlux(d) {
+		add("--cache-ram", strconv.FormatUint(d.CacheRAM, 10))
+	}
 	mtp := func(n string) { add("--spec-type", "draft-mtp"); add("--spec-draft-n-max", n) }
 	switch base, _ := router.Split(d.Profile); base {
 	case router.ProfileMTP:
@@ -152,6 +159,11 @@ func profileArgs(exe string, d router.Decision, mach hw.Machine) (a []string) {
 		if d.Profile == router.ProfileFFNMTP {
 			mtp("1")
 		}
+	}
+	// Sans prédiction dans le modèle : quand la réponse reprend un passage déjà écrit (code corrigé,
+	// texte cité), la suite est recopiée d'avance puis vérifiée. Même réponse, plus vite.
+	if caps["ngram-simple"] && !slices.Contains(a, "--spec-type") {
+		add("--spec-type", "ngram-simple")
 	}
 	return a
 }
@@ -249,8 +261,10 @@ func Caps(exe string, mach hw.Machine) map[string]bool {
 	for _, m := range flagRe.FindAllStringSubmatch(string(b), -1) {
 		c[m[1]] = true
 	}
-	if strings.Contains(string(b), "draft-mtp") {
-		c["draft-mtp"] = true
+	for _, v := range []string{"draft-mtp", "ngram-simple"} {
+		if strings.Contains(string(b), v) {
+			c[v] = true
+		}
 	}
 	caps[exe] = c
 	return c

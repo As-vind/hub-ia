@@ -58,6 +58,7 @@ type Registry struct {
 	CanMTP    bool   // options connues du llama-server installé
 	CanCache  bool
 	CanFlux   bool
+	CanKV8    bool
 	Force     map[string]string
 	Extra     map[string]string // format -> moteur tiers
 	LlamaOK   bool
@@ -496,7 +497,7 @@ func (r *Registry) decide(m *Model) {
 	r.mu.RUnlock()
 	mach.RAMAvail = r.available() // libre maintenant : un dense trop gros doit être signalé, pas lancé dans le vide
 	m.facts.LlamaWhy = r.LlamaWhy(m.Arch)
-	m.facts.CanMTP, m.facts.CanCache, m.facts.CanFlux = r.CanMTP, r.CanCache, r.CanFlux
+	m.facts.CanMTP, m.facts.CanCache, m.facts.CanFlux, m.facts.CanKV8 = r.CanMTP, r.CanCache, r.CanFlux, r.CanKV8
 	m.facts.Forced = r.Force[m.ID]
 	m.facts.ColibriWhy = m.ColibriWhy
 	// Un moteur tiers pour safetensors ne sert qu'aux modèles que colibrì refuse.
@@ -560,6 +561,14 @@ func (r *Registry) Profiles(m *Model) (out []Trial) {
 		out = append(out, Trial{router.Colibri, ""})
 	}
 	return out
+}
+
+// Levels liste les compressions utiles à ce modèle sur ce PC.
+func (r *Registry) Levels(m *Model) []router.Level {
+	if m.GGUF == nil || m.GGUF.BitNet {
+		return nil
+	}
+	return router.Levels(m.facts, m.GGUF.Params, r.Machine())
 }
 
 // Trial est un moteur avec son réglage.

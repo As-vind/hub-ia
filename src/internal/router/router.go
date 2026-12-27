@@ -49,6 +49,9 @@ type Facts struct {
 	CanMTP      bool               // ce llama-server connaît --spec-type draft-mtp
 	CanCache    bool               // ... et --moe-cache-fit
 	CanFlux     bool               // le module « mémoire par séquences » est là et va avec ce llama-server
+	CanKV8      bool               // ... et --cache-type-k : contexte sur 8 bits
+	KV8         bool               // KV est déjà compté compressé, voir compact
+	saved       uint64             // octets gagnés ainsi
 	Measured    map[string]float64 // tok/s mesurés ici, par « moteur » ou « moteur/profil » ; négatif : échec
 }
 
@@ -82,6 +85,8 @@ type Decision struct {
 	FluxRAM     uint64    `json:"flux_ram,omitempty"`     // « flux » : mémoire donnée aux poids
 	FluxGPU     uint64    `json:"flux_layers,omitempty"`  // « flux » : couches sur la carte
 	FluxExperts bool      `json:"flux_experts,omitempty"` // « flux » : seuls les experts restent hors de la carte
+	KV8         bool      `json:"kv8,omitempty"`          // contexte compressé sur 8 bits
+	CacheRAM    uint64    `json:"cache_ram,omitempty"`    // Mio pour d'anciennes conversations
 	Need        uint64    `json:"need,omitempty"`         // poids, contexte et tampons
 	Mode        string    `json:"mode"`
 	Reason      string    `json:"reason"`
@@ -117,6 +122,15 @@ var foreign = map[string]string{
 // Un modèle « tient » d'après la mémoire réellement libre (hw.Machine.FreeRAM) : un modèle
 // dense relit sinon le disque en boucle, même quand la RAM totale paraît suffisante.
 func Decide(f Facts, m hw.Machine) Decision {
+	d := decide(compact(f, m), m)
+	if d.Engine != LlamaCpp { // colibrì gère son contexte à sa façon
+		f.CanKV8 = false
+		return decide(f, m)
+	}
+	return d
+}
+
+func decide(f Facts, m hw.Machine) Decision {
 	vram, ram := m.UsableVRAM(), m.FreeRAM()
 	need := f.Total + f.KV + Overhead
 	fits := need <= vram+ram
@@ -186,6 +200,8 @@ func Decide(f Facts, m hw.Machine) Decision {
 
 // Prepare calcule ce dont le profil de la décision a besoin pour démarrer.
 func Prepare(d *Decision, f Facts, m hw.Machine) {
+	f = compact(f, m)
+	d.KV8, d.CacheRAM = f.KV8, cacheRAM(*d, f, m)
 	switch d.Profile {
 	case ProfileFFN, ProfileFFNMTP:
 		d.NCPUFFN = NCPUFFN(f, m)
@@ -241,6 +257,9 @@ func finish(d Decision, f Facts, m hw.Machine) Decision {
 		p, v := best(f, m)
 		d.Profile, d.Measured = p, max(v, 0)
 		d.Setting = label(p)
+		if f.KV8 {
+			d.Setting += ", contexte compressé (" + gb(f.saved) + " gagnés)"
+		}
 		Prepare(&d, f, m)
 		if d.Mode == ModeMmap && (p == ProfileCache || p == ProfileCacheMTP) {
 			// Le cache d'experts de llama.cpp lit les experts manquants sur le disque sans

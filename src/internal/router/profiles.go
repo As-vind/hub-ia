@@ -79,6 +79,7 @@ func Key(engine, profile string) string {
 // Profiles liste les réglages utiles à ce modèle sur cette machine, le plus sûr de
 // bien marcher en premier.
 func Profiles(f Facts, m hw.Machine) []string {
+	f = compact(f, m)
 	vram, ram := m.UsableVRAM(), m.FreeRAM()
 	need := f.Total + f.KV + Overhead
 	mtp := f.MTP && f.CanMTP

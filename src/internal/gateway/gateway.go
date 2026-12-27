@@ -33,6 +33,7 @@ import (
 	"hub-ia/internal/registry"
 	"hub-ia/internal/router"
 	"hub-ia/internal/savoir"
+	"hub-ia/internal/squeeze"
 	"hub-ia/internal/update"
 	"hub-ia/internal/web"
 )
@@ -44,6 +45,8 @@ const maxBody = 256 << 20 // images en base64 comprises
 
 type Server struct {
 	Update  *update.Updater
+	Squeeze *squeeze.Squeezer
+	exams   exams
 	Quit    func()   // arrêt propre du programme
 	copies  sync.Map // copies en cours vers le dossier des modèles
 	Cfg     *config.Config
@@ -170,6 +173,7 @@ func (s *Server) Handler() http.Handler {
 	s.pageRoutes(m)
 	s.agentRoutes(m)
 	s.savoirRoutes(m)
+	s.improveRoutes(m)
 	m.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, 501, r.Method+" "+r.URL.Path+" n'est pas géré par cette version de Hub-IA")
 	})
@@ -328,6 +332,9 @@ func (s *Server) acquire(ctx context.Context, name, forced string) (*engine.Proc
 	}
 	p, release, err := on.Acquire(ctx, sp)
 	var le *engine.LoadError
+	if errors.As(err, &le) && forced == "" && s.noKV8(name, sp) {
+		return s.acquire(ctx, name, forced)
+	}
 	if errors.As(err, &le) && sp.Profile != "" && sp.Profile != router.ProfileFit && forced == "" {
 		// Ce réglage ne démarre pas sur cette machine : on le note et on passe au suivant.
 		slog.Warn("réglage écarté", "modèle", sp.ModelID, "réglage", sp.Profile, "err", err)
@@ -335,6 +342,17 @@ func (s *Server) acquire(ctx context.Context, name, forced string) (*engine.Proc
 		return s.acquire(ctx, name, forced)
 	}
 	return p, release, err
+}
+
+// noKV8 : ce modèle vient d'échouer avec un contexte compressé. Peu de modèles le refusent, et
+// c'est moins grave que d'écarter tout un réglage : on le note, et on réessaie sans.
+func (s *Server) noKV8(name string, sp engine.Spec) bool {
+	if !slices.Contains(sp.Cmd, "--cache-type-k") {
+		return false
+	}
+	slog.Warn("contexte compressé écarté", "modèle", sp.ModelID)
+	s.Reg.Measured(s.Reg.Get(name), router.KV8, -1, false)
+	return true
 }
 
 func (s *Server) failErr(w http.ResponseWriter, r *http.Request, err error) {

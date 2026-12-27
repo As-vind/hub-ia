@@ -1,4 +1,4 @@
-# Hub-IA 2.1
+# Hub-IA 2.2
 
 Un dossier de modèles, un port, le bon moteur. Hub-IA examine le PC (carte graphique,
 RAM, processeur, SSD), lit l'en-tête de chaque modèle et choisit seul où le mettre et avec
@@ -317,6 +317,29 @@ modèle déjà chargé compte comme libre, puisqu'il s'arrête avant le suivant.
 
     go build ./cmd/hub-ia
     go test ./...
+
+## Faire tourner plus gros sur un PC modeste
+
+Tout ce qui suit est choisi seul à l'ajout d'un modèle, selon la carte, la RAM libre et le SSD.
+
+| Technique | Quand | Effet |
+|---|---|---|
+| Partage carte, RAM, SSD | le modèle dépasse la carte ou la mémoire | il démarre au lieu d'échouer |
+| Cache d'experts (llama.cpp, colibrì) | gros modèles MoE | seuls les experts utiles restent en mémoire |
+| Contexte compressé sur 8 bits | tout ne tient pas à la meilleure place | mémoire de conversation presque divisée par deux |
+| Cache d'anciennes conversations plafonné | toujours | jusqu'à 8 Go de RAM rendus au reste du PC |
+| Prédiction par reprise | la réponse recopie du texte (code corrigé, citation) | même réponse, plus vite |
+| Prédiction du modèle (MTP) | le fichier la contient | plusieurs mots par passage |
+
+**Compresser un modèle** (page Modèles) : pour un modèle en 16 ou 8 bits. Hub-IA conseille le niveau le plus fidèle
+qui tienne à la meilleure place. L'original n'est pas modifié. Un modèle déjà en 4 à 6 bits n'est pas
+proposé : le recompresser l'abîmerait trop.
+
+**Petit examen** : douze questions à réponse sûre, pour voir si une compression a abîmé le modèle. Ce n'est pas
+un classement entre modèles.
+
+**Ce qui occupe la mémoire** (Mon PC) : les programmes les plus gourmands. Il n'y a pas de bouton « défragmenter la
+RAM » : Windows s'en charge, et ces outils ralentissent le PC en vidant ses caches. Fermer un programme, lui, aide.
 
 ## Publier une version
 

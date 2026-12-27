@@ -188,6 +188,10 @@ func (s *Server) trial(ctx context.Context, m *registry.Model, t registry.Trial)
 		res, err := (&call{s: s, name: m.ID, exact: &sp, body: map[string]any{"max_tokens": n, "temperature": 0.7, "seed": 1,
 			"messages": []any{map[string]any{"role": "user", "content": "Explique en détail comment fonctionne un moteur à explosion."}}}}).run(ctx, nil)
 		if err != nil {
+			var le *engine.LoadError
+			if errors.As(err, &le) && s.noKV8(m.ID, sp) {
+				return 0, errors.New("contexte compressé refusé, essai à refaire")
+			}
 			return 0, err
 		}
 		if _, place := router.Split(t.Profile); place == router.PlaceTogether && !engineTalk.MatchString(res.content+res.thinking) {

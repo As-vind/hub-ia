@@ -27,13 +27,14 @@ import (
 	"hub-ia/internal/pack"
 	"hub-ia/internal/registry"
 	"hub-ia/internal/savoir"
+	"hub-ia/internal/squeeze"
 	"hub-ia/internal/update"
 	"hub-ia/internal/web"
 )
 
 // Remplacés à la compilation pour les essais (-ldflags -X).
 var (
-	version   = "2.1.0"
+	version   = "2.2.0"
 	api, site string
 )
 
@@ -112,6 +113,7 @@ func run() error {
 		Knows: func(a string) (bool, bool) { return engine.KnowsArch(cfg.LlamaServer, a) }}
 	caps := engine.Caps(cfg.LlamaServer, mach)
 	reg.CanMTP, reg.CanCache = caps["draft-mtp"], caps["--moe-cache-fit"]
+	reg.CanKV8 = caps["--cache-type-k"] && caps["--cache-type-v"]
 	reg.CanFlux = engine.FluxModule(cfg.LlamaServer) != ""
 	for _, e := range cfg.Extra {
 		if len(e.Command) == 0 {
@@ -177,6 +179,7 @@ func run() error {
 	}
 	tellWindows(exe)
 	s.Pack = installer(cfg)
+	s.Squeeze = &squeeze.Squeezer{Dir: cfg.ModelsDir, OnDone: reg.Rescan, Tool: func(ctx context.Context) (string, error) { return s.Pack.Quantize(ctx, cfg.LlamaServer) }}
 	s.Pack.OnDone = func() {
 		reg.SetCards(engine.Scan(cfg.LlamaServer, reg.Machine()))
 		slog.Info("moteur CUDA prêt, aucun redémarrage nécessaire : le prochain message l'utilisera")
@@ -206,6 +209,7 @@ func run() error {
 		defer close(closed)
 		<-ctx.Done()
 		fmt.Println("arrêt : sauvegarde et libération de la mémoire...")
+		s.Squeeze.Stop()
 		s.Close()
 		c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
