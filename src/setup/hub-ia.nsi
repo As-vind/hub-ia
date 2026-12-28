@@ -27,7 +27,7 @@ VIAddVersionKey /LANG=1036 "LegalCopyright" "Hub-IA"
 !define MUI_ICON "hub-ia.ico"
 !define MUI_UNICON "hub-ia.ico"
 !define MUI_WELCOMEPAGE_TEXT "Hub-IA fait tourner des modèles d'IA sur ce PC.$\r$\n$\r$\nVos modèles, conversations et réglages déjà présents sont gardés.$\r$\n$\r$\nCliquez sur Suivant pour continuer."
-!define MUI_DIRECTORYPAGE_TEXT_TOP "Le dossier « models » de ce programme recevra vos modèles : choisissez un disque où il reste de la place. Les modèles déjà rangés ailleurs sur ce PC seront trouvés et utilisés sur place."
+!define MUI_DIRECTORYPAGE_TEXT_TOP "Vos modèles iront dans votre dossier personnel, sous « hub-ia\models ». Pour les mettre sur un autre disque, installez-y Hub-IA : ils iront alors dans son dossier « models ». Les modèles déjà rangés ailleurs sur ce PC seront trouvés et utilisés sur place."
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_TEXT "Ouvrir Hub-IA"
 !define MUI_FINISHPAGE_RUN_FUNCTION Launch
@@ -92,7 +92,6 @@ Section "Hub-IA" Main
   SetOutPath "$INSTDIR\engines"
   File /r "${ROOT}/engines/*"
   SetOutPath "$INSTDIR"
-  CreateDirectory "$INSTDIR\models"
   ; La fenêtre du journal démarre réduite ; la page s'ouvre dans le navigateur.
   CreateShortcut "$SMPROGRAMS\Hub-IA.lnk" "$INSTDIR\hub-ia.exe" "-open" "$INSTDIR\hub-ia.ico" 0 SW_SHOWMINIMIZED "" "Modèles d'IA sur ce PC"
   WriteUninstaller "$INSTDIR\desinstaller.exe"
@@ -149,11 +148,12 @@ Section /o "un.Conversations et réglages" UnData
   Delete "$INSTDIR\hub-ia.json"
 SectionEnd
 
-Section "-un.Fin"
-  SetOutPath "$TEMP"
-  ; models n'est retiré que s'il ne contient aucun modèle
+; Un dossier de modèles n'est retiré que s'il ne contient aucun modèle.
+Function un.CleanModels
+  Pop $3
+  IfFileExists "$3\*.*" 0 done
   StrCpy $1 0
-  FindFirst $0 $2 "$INSTDIR\models\*.*"
+  FindFirst $0 $2 "$3\*.*"
   ${DoWhile} $2 != ""
     ${If} $2 != "."
     ${AndIf} $2 != ".."
@@ -164,11 +164,21 @@ Section "-un.Fin"
   ${Loop}
   FindClose $0
   ${If} $1 = 0
-    Delete "$INSTDIR\models\Déposez vos modèles ici.txt"
-    RMDir "$INSTDIR\models"
+    Delete "$3\Déposez vos modèles ici.txt"
+    RMDir "$3"
   ${Else}
-    MessageBox MB_ICONINFORMATION "Vos modèles sont gardés dans :$\r$\n$INSTDIR\models$\r$\n$\r$\nSupprimez ce dossier vous-même si vous n'en voulez plus." /SD IDOK
+    MessageBox MB_ICONINFORMATION "Vos modèles sont gardés dans :$\r$\n$3$\r$\n$\r$\nSupprimez ce dossier vous-même si vous n'en voulez plus." /SD IDOK
   ${EndIf}
+  done:
+FunctionEnd
+
+Section "-un.Fin"
+  SetOutPath "$TEMP"
+  Push "$INSTDIR\models"
+  Call un.CleanModels
+  Push "$PROFILE\hub-ia\models"
+  Call un.CleanModels
+  RMDir "$PROFILE\hub-ia"
   RMDir "$INSTDIR"
 SectionEnd
 

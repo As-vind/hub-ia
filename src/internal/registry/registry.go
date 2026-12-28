@@ -53,9 +53,9 @@ type Model struct {
 
 type Registry struct {
 	Dir, Data string
-	Old       string // dossier des modèles de la version 1, lu en plus ; vide : aucun
-	Context   uint64 // 0 : choisi selon le modèle et la machine
-	CanMTP    bool   // options connues du llama-server installé
+	Old       []string // dossiers de modèles d'avant, lus en plus
+	Context   uint64   // 0 : choisi selon le modèle et la machine
+	CanMTP    bool     // options connues du llama-server installé
 	CanCache  bool
 	CanFlux   bool
 	CanKV8    bool
@@ -847,10 +847,13 @@ func linked(p string) (candidate, bool) {
 
 // dirs : les dossiers surveillés.
 func (r *Registry) dirs() []string {
-	if r.Old == "" || within(r.Dir, r.Old) || within(r.Old, r.Dir) {
-		return []string{r.Dir}
+	out := []string{r.Dir}
+	for _, o := range r.Old {
+		if !slices.ContainsFunc(out, func(d string) bool { return within(d, o) || within(o, d) }) {
+			out = append(out, o)
+		}
 	}
-	return []string{r.Dir, r.Old}
+	return out
 }
 
 // owns : ce chemin est dans un dossier surveillé, ce n'est pas un lien.

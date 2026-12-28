@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -82,28 +83,73 @@ func copyFile(from, to string) error {
 	return err
 }
 
+const noticeName = "Déposez vos modèles ici.txt"
+
 const notice = `Déposez vos modèles ici : fichiers .gguf, ou dossiers safetensors de Hugging Face.
 Hub-IA les voit tout seul, sans redémarrage. Les sous-dossiers sont acceptés.
+`
 
+const noticeBeside = `
 Ce dossier est dans celui du programme : si vous supprimez ou déplacez Hub-IA, pensez à vos modèles.
 `
 
-// fixedModels rend le dossier des modèles : à côté du programme, sinon chez la personne quand
-// cet endroit est protégé, ou provisoire (programme lancé depuis le zip sans l'extraire).
+// fixedModels rend le dossier des modèles. Il est à côté du programme quand la personne a choisi
+// où le mettre. Il est dans son dossier personnel, hub-ia\models, quand le programme est dans un
+// dossier caché (l'installeur vise AppData), protégé, ou provisoire (lancé depuis le zip).
 func fixedModels(here, home string) (string, error) {
-	fallback := filepath.Join(home, "hub-ia", "models")
-	dir := filepath.Join(here, "models")
-	if r, err := filepath.Rel(os.TempDir(), here); err == nil && filepath.IsLocal(r) || !writable(dir) {
-		if !writable(fallback) {
-			return "", fmt.Errorf("impossible d'écrire dans %s ni dans %s", dir, fallback)
+	beside, own := filepath.Join(here, "models"), filepath.Join(home, "hub-ia", "models")
+	dirs := []string{beside, own}
+	if r, err := filepath.Rel(os.TempDir(), here); err == nil && filepath.IsLocal(r) {
+		dirs = []string{own}
+	} else if hidden(here) {
+		dirs = []string{own, beside}
+	}
+	for _, dir := range dirs {
+		if !writable(dir) {
+			continue
 		}
-		dir = fallback
+		p := filepath.Join(dir, noticeName)
+		if _, err := os.Stat(p); err != nil {
+			text := notice
+			if dir == beside {
+				text += noticeBeside
+			}
+			os.WriteFile(p, []byte("\xef\xbb\xbf"+strings.ReplaceAll(text, "\n", "\r\n")), 0o644)
+		}
+		return dir, nil
 	}
-	p := filepath.Join(dir, "Déposez vos modèles ici.txt")
-	if _, err := os.Stat(p); err != nil {
-		os.WriteFile(p, []byte("\xef\xbb\xbf"+strings.ReplaceAll(notice, "\n", "\r\n")), 0o644)
+	return "", fmt.Errorf("impossible d'écrire dans %s", strings.Join(dirs, " ni dans "))
+}
+
+// hidden : l'Explorateur ne montre pas ce chemin sans changer ses réglages.
+func hidden(dir string) bool {
+	return slices.ContainsFunc(strings.Split(filepath.ToSlash(dir), "/"), func(n string) bool {
+		return strings.EqualFold(n, "AppData") || len(n) > 1 && n[0] == '.' && n != ".."
+	})
+}
+
+// oldModels garde, parmi les dossiers d'avant, ceux qui servent encore. Leurs modèles sont lus
+// là où ils sont : en déplacer des dizaines de Go au démarrage pourrait échouer à mi-chemin.
+func oldModels(dir string, before ...string) (out []string) {
+	for _, d := range before {
+		if d != dir && used(d) {
+			out = append(out, d)
+		}
 	}
-	return dir, nil
+	return out
+}
+
+// used : il y a dans ce dossier autre chose que la notice de Hub-IA.
+func used(dir string) bool {
+	found := false
+	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && d.Name() != noticeName {
+			found = true
+			return fs.SkipAll
+		}
+		return nil
+	})
+	return found
 }
 
 func writable(dir string) bool {

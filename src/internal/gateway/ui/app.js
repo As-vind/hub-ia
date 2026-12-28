@@ -770,7 +770,7 @@ const msgs = {}
 function drawModels() {
   $('dir').textContent = state.models_dir
   $('old').hidden = !state.old_models_dir
-  if (state.old_models_dir) $('old').textContent = 'Les modèles de la version 1 sont lus aussi, sur place : ' + state.old_models_dir
+  if (state.old_models_dir) $('old').textContent = 'Vos modèles déjà rangés ici restent utilisés, sans rien déplacer : ' + state.old_models_dir
   const box = $('mine'), out = []
   if (state.colibri_error) out.push(el('p', 'mut', 'colibrì indisponible : ' + state.colibri_error))
   for (const n of state.copying || []) out.push(el('p', n.why === 'copie en cours' ? 'mut' : 'err small', `${n.name} : ${n.why}.`))

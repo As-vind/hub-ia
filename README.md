@@ -34,7 +34,7 @@ Les moteurs (llama.cpp, colibrì) ne sont pas changés par ce bouton. Pour eux, 
 
 ### Désinstaller
 
-Paramètres de Windows, « Applications installées », Hub-IA. Les modèles du dossier `models` sont
+Paramètres de Windows, « Applications installées », Hub-IA. Vos modèles sont
 toujours gardés. Les conversations aussi, sauf si vous cochez « Conversations et réglages ».
 
 ### Venir de VsOllama (version 1)
@@ -165,9 +165,16 @@ En mode agent, le modèle peut **chercher sur Internet** (outil « recherche »)
 
 ## Vos modèles restent à vous
 
-Placez dans `models`, à côté de `hub-ia.exe` (ou dans `models_dir` de la configuration), les modèles déjà
-téléchargés, dans des sous-dossiers si vous voulez. Ils apparaissent seuls et servent sans
-connexion, même s'ils disparaissent un jour d'Internet. Hub-IA ne les modifie pas ; seul
+Glissez vos modèles dans le dossier de Hub-IA, dans des sous-dossiers si vous voulez. C'est un dossier ordinaire, jamais caché :
+
+- avec l'installeur : `hub-ia\models`, dans votre dossier personnel (`C:\Users\votre nom\hub-ia\models`) ;
+- avec le zip, ou installé ailleurs que l'endroit proposé : `models`, à côté de `hub-ia.exe` ;
+- `models_dir`, dans la configuration, le remplace par celui de votre choix.
+
+Jusqu'à la version 2.2, l'installeur utilisait un dossier caché. Les modèles qui y sont restent dans la
+liste, sans être déplacés ; les nouveaux vont dans le dossier visible.
+
+Les modèles apparaissent seuls et servent sans connexion, même s'ils disparaissent un jour d'Internet. Hub-IA ne les modifie pas ; seul
 « Supprimer du disque », confirmé par un second clic, les efface.
 
 **Les modèles rangés ailleurs sont trouvés tout seuls** : LM Studio, Hugging Face, Jan, GPT4All, Msty,
@@ -181,7 +188,7 @@ Les dossiers de Windows et des programmes sont sautés, comme les fichiers OneDr
 parmi les modèles est cité avec la raison : copie en cours, partie manquante, téléchargement
 incomplet, fichier ouvert par un autre programme, archive à extraire, format non géré.
 
-Ce dossier est dans celui du programme : pensez-y avant de supprimer ou de déplacer Hub-IA.
+Avec le zip, ce dossier est dans celui du programme : pensez-y avant de supprimer ou de déplacer Hub-IA.
 
 ## Ce que fait la page
 

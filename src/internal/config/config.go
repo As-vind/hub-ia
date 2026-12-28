@@ -18,12 +18,12 @@ import (
 )
 
 type Config struct {
-	Listen    string `json:"listen"`     // un seul port d'entrée
-	ModelsDir string `json:"models_dir"` // dossier surveillé
-	DataDir   string `json:"data_dir"`   // manifestes, journaux, mesures
-	OldModels string `json:"-"`          // dossier des modèles de la version 1, lu sur place
-	Context   int    `json:"context"`    // tokens de contexte ; 0 : choisi selon le modèle et la mémoire
-	KeepAlive string `json:"keep_alive"` // "5m" ; "-1" : ne jamais décharger
+	Listen    string   `json:"listen"`     // un seul port d'entrée
+	ModelsDir string   `json:"models_dir"` // dossier surveillé
+	DataDir   string   `json:"data_dir"`   // manifestes, journaux, mesures
+	OldModels []string `json:"-"`          // dossiers de modèles d'avant, lus sur place
+	Context   int      `json:"context"`    // tokens de contexte ; 0 : choisi selon le modèle et la mémoire
+	KeepAlive string   `json:"keep_alive"` // "5m" ; "-1" : ne jamais décharger
 	// "0" : aucun délai. Un chargement lent n'est jamais coupé, un moteur planté est signalé tout de suite.
 	LoadTimeout string `json:"load_timeout"`
 
@@ -113,9 +113,7 @@ func (c *Config) Resolve() error {
 		if c.ModelsDir, err = fixedModels(filepath.Dir(exe), base); err != nil {
 			return err
 		}
-		if old := filepath.Join(base, oldName, "models"); isDir(old) {
-			c.OldModels = old
-		}
+		c.OldModels = oldModels(c.ModelsDir, filepath.Join(filepath.Dir(exe), "models"), filepath.Join(base, oldName, "models"))
 	}
 	if c.DataDir == "" {
 		c.DataDir = filepath.Join(base, "hub-ia", "data")
@@ -222,8 +220,6 @@ func ParseKeepAlive(s string) (time.Duration, error) {
 	}
 	return d, nil
 }
-
-func isDir(p string) bool { st, err := os.Stat(p); return err == nil && st.IsDir() }
 
 func exists(p string) bool { st, err := os.Stat(p); return err == nil && !st.IsDir() }
 

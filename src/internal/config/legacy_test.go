@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -64,8 +65,28 @@ func TestFixedModels(t *testing.T) {
 	if d, err := fixedModels(here, home); err != nil || d != filepath.Join(here, "models") {
 		t.Error(d, err)
 	}
+	for _, d := range []string{"AppData/Local/Programs/Hub-IA", ".prog"} { // caché : jamais là
+		if d, err := fixedModels(filepath.Join(root, "moi", filepath.FromSlash(d)), home); err != nil || d != filepath.Join(home, "hub-ia", "models") {
+			t.Error(d, err)
+		}
+	}
 	put(t, filepath.Join(root, "protege", "models"), "un fichier empêche de créer le dossier")
 	if d, err := fixedModels(filepath.Join(root, "protege"), home); err != nil || d != filepath.Join(home, "hub-ia", "models") {
 		t.Error(d, err)
+	}
+}
+
+// Installé dans AppData avec des modèles : ils restent où ils sont et continuent d'être lus.
+func TestOldModels(t *testing.T) {
+	root := t.TempDir()
+	dir, before, empty := filepath.Join(root, "hub-ia", "models"), filepath.Join(root, "AppData", "models"), filepath.Join(root, "vide")
+	put(t, filepath.Join(before, "sous", "m.gguf"), "x")
+	put(t, filepath.Join(empty, noticeName), "x")
+	os.MkdirAll(filepath.Join(empty, ".downloads"), 0o755)
+	if got := oldModels(dir, before, empty, filepath.Join(root, "absent"), dir); !slices.Equal(got, []string{before}) {
+		t.Error(got)
+	}
+	if read(filepath.Join(before, "sous", "m.gguf")) != "x" {
+		t.Error("modèle touché")
 	}
 }

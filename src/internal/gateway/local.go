@@ -58,7 +58,7 @@ func (s *Server) locate(w http.ResponseWriter, r *http.Request) {
 
 // places : où chercher, du plus probable au plus large.
 func (s *Server) places() []string {
-	out := []string{s.Cfg.ModelsDir}
+	out := append([]string{s.Cfg.ModelsDir}, s.Cfg.OldModels...)
 	for _, l := range s.Reg.Links() {
 		out = append(out, filepath.Dir(l))
 	}
