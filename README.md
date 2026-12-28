@@ -1,4 +1,4 @@
-# Hub-IA 2.2
+# Hub-IA 2.3
 
 Un dossier de modèles, un port, le bon moteur. Hub-IA examine le PC (carte graphique,
 RAM, processeur, SSD), lit l'en-tête de chaque modèle et choisit seul où le mettre et avec
