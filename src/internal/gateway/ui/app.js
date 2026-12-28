@@ -193,7 +193,7 @@ function foot(v) {
   if (st.dataset.k !== key) { st.dataset.k = key; st.replaceChildren(...out) }
   if (last === v && !sending) $('send').disabled = working.includes(m.status)
 }
-setInterval(() => { if (last && working.includes(last.m.status)) { drawStatus(); if (talking && !talking.mic && $('said').textContent !== speaking) said(doing[last.m.status] || 'Je réfléchis', true) } }, 1000)
+setInterval(() => { if (last && working.includes(last.m.status)) { drawStatus(); if (talking && !talking.open && $('consent').hidden && ![speaking, writing].includes($('said').textContent)) said(doing[last.m.status] || 'Je réfléchis', true) } }, 1000)
 
 // Markdown réduit, construit nœud par nœud : le texte du modèle n'est jamais du HTML.
 // Seuls les blocs qui changent sont refaits, donc une réponse de 50 pages reste fluide.
@@ -490,8 +490,9 @@ const feet = () => views.forEach(foot)
 
 function hush() {
   const r = reading
-  if (!r) return
-  reading = null; r.abort.abort(); r.nodes.forEach(n => n.stop()); globalThis.speechSynthesis?.cancel(); feet()
+  if (r) { reading = null; r.abort.abort(); r.nodes.forEach(n => n.stop()); globalThis.speechSynthesis?.cancel(); feet() }
+  if (sound?.state === 'suspended') sound.resume() // la voix était en pause pendant qu'on parlait
+  globalThis.speechSynthesis?.resume()
 }
 
 // pieces ne rend, tant que le texte grandit, que les phrases terminées.
@@ -500,7 +501,8 @@ function pieces(text, done) {
   for (const b of split(text)) {
     if (/^\s*(```|~~~)/.test(b)) { out.push(''); continue }
     let buf = ''
-    for (const s of b.split(/(?<=[.!?…][»")*\]]*)\s+(?=\S)|\n(?=\s*(?:[-*+]|\d+[.)])\s)/)) { buf += (buf && ' ') + s; if (buf.length > 40) { out.push(buf); buf = '' } }
+    // Le « 4. » d'une liste ne finit pas une phrase, et chaque élément garde sa ligne.
+    for (const s of b.split(/(?<=[.!?…][»")*\]]*)(?<!^\s*\d+[.)])\s+(?=\S)|\n(?=\s*(?:[-*+]|\d+[.)])\s)/m)) { buf += (buf && (/^\s*(?:[-*+]|\d+[.)])\s/.test(s) ? '\n' : ' ')) + s; if (buf.length > 40) { out.push(buf); buf = '' } }
     if (buf) out.push(buf)
   }
   if (!done) out.pop()
@@ -523,6 +525,7 @@ async function read(i, sample) {
     while (mine()) {
       const m = sample ? {content: sample} : chat && cur === r.chat ? chat.messages[i] : null, busy = !m || working.includes(m.status)
       const p = m ? pieces(m.content || '', !busy) : []
+      if (talking && !sample) script(p)
       if (k >= p.length) { if (!busy) break; await sleep(120); continue }
       if (at - ctx.currentTime > 15) { await sleep(200); continue } // assez d'avance : le processeur sert d'abord à répondre
       const t = p[k++]
@@ -532,7 +535,7 @@ async function read(i, sample) {
         while (mine() && at > ctx.currentTime) await sleep(50)
         if (!mine()) return
         const u = new SpeechSynthesisUtterance(block(t).textContent.replace(/\s?\[\d{1,2}(, ?\d{1,2})*\]/g, '')); u.voice = v; u.lang = v.lang
-        r.simulated = true; if (talking) { caption(u.text); said(speaking, true) } // le volume de cette voix ne se mesure pas
+        r.simulated = true; if (talking) { spotlight(k - 1); said(speaking, true) } // le volume de cette voix ne se mesure pas
         await new Promise(ok => { u.onend = u.onerror = ok; speechSynthesis.speak(u) })
         r.simulated = false
         continue
@@ -543,7 +546,7 @@ async function read(i, sample) {
       const b = await ctx.decodeAudioData(await res.arrayBuffer())
       if (!mine()) return
       const n = ctx.createBufferSource(); n.buffer = b; n.connect(loud())
-      at = Math.max(at + .12, ctx.currentTime + .03); n.start(at); r.lines.push({at, text: block(t).textContent}); r.until = at += b.duration
+      at = Math.max(at + .12, ctx.currentTime + .03); n.start(at); r.lines.push({at, k: k - 1, text: t}); r.until = at += b.duration
       r.nodes.push(n); n.onended = () => { r.nodes = r.nodes.filter(x => x !== n) }
     }
     while (mine() && at > ctx.currentTime) await sleep(50)
@@ -567,13 +570,13 @@ globalThis.speechSynthesis?.addEventListener?.('voiceschanged', drawVoices)
 
 let talking = null
 const said = (t, cut) => { if ($('said').textContent !== t) $('said').textContent = t; if ($('cut').hidden === !!cut) $('cut').hidden = !cut }
-const listening = 'Je vous écoute', speaking = 'Je réponds'
+const listening = 'Je vous écoute', speaking = 'Je réponds', writing = 'Je transcris'
 const doing = {loading: 'Je charge le modèle', searching: 'Je cherche sur Internet', running: 'J\'exécute la commande'}
 
 function endTalk() {
   const k = talking
   if (!k) return
-  talking = null; k.abort.abort(); k.stream?.getTracks().forEach(t => t.stop()); hush(); said(''); $('talk').setAttribute('aria-pressed', false); closeVoice()
+  talking = null; k.abort.abort(); k.stream?.getTracks().forEach(t => t.stop()); k.ctx?.close(); hush(); said(''); $('talk').setAttribute('aria-pressed', false); closeVoice()
 }
 
 $('talk').onclick = async () => {
@@ -588,34 +591,29 @@ $('talk').onclick = async () => {
   try {
     try { k.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}}) } catch { throw new Error(noMic()) }
     if (talking !== k) { k.stream.getTracks().forEach(t => t.stop()); return }
+    let turn = null // la réponse en cours : le micro reste ouvert pour qu'on puisse la couper
     while (talking === k) {
-      if (last && working.includes(last.m.status)) { said('Une réponse est en cours', true); await sleep(200); continue }
-      said(listening)
-      const h = await hear(k)
+      if (!turn && last && working.includes(last.m.status)) { said('Une réponse est en cours', true); await sleep(200); continue }
+      if (!turn) said(listening)
+      const h = await hear(k, turn)
       if (talking !== k) return
-      if (!h) { note('Plus aucune parole depuis deux minutes : le micro est coupé.'); break }
-      said('Je transcris')
+      if (!h) { note(turn?.failed || 'Plus aucune parole depuis deux minutes : le micro est coupé.'); break }
+      said(writing)
       const text = await transcribe(h.blob, k.abort.signal, h.from, k)
       if (talking !== k) return
-      if (!/[\p{L}\p{N}]/u.test(text.replace(/\[[^\]]*\]|\([^)]*\)|\*[^*]*\*/g, ''))) continue // « [Musique] », « (rires) » : whisper décrit un bruit
-      $('heard').textContent = text; caption('')
+      if (!isSpeech(text) || turn?.held && !turn.cut && (isEcho(text, turn) || turn.brief && !halts.test(text))) { letGo(turn, true); if (!turn || turn.over) said(listening); continue }
+      if (turn) {
+        cutOff(turn); await turn.done
+        while (talking === k && last && working.includes(last.m.status)) await sleep(50) // le moteur finit de s'arrêter
+        if (talking !== k) return
+        drawStatus()
+        if (halts.test(text)) { $('heard').textContent = text; turn = null; continue } // « stop » n'est pas une question
+      }
+      $('heard').textContent = text; script([])
       $('t').value = ($('t').value.trim() + ' ' + text).trim(); grow()
       const i = await send()
       if (i === undefined) break // la raison est déjà affichée
-      said('Je réfléchis', true)
-      const id = cur
-      for (;;) {
-        await read(i)
-        if (cur !== id || talking !== k) return
-        const m = chat?.messages[i]
-        if (m?.status !== 'waiting') break
-        const yes = await consent(k, m.steps.at(-1))
-        if (talking !== k) return
-        said('Je réfléchis', true)
-        await api(`/vs/chats/${id}/${yes ? 'approve' : 'refuse'}`, {})
-        while (talking === k && chat?.messages[i]?.status === 'waiting') await sleep(50)
-      }
-      if (chat?.messages[i]?.status === 'error') { note(chat.messages[i].error); break }
+      turn = answerAloud(k, i)
     }
   } catch (e) { if (e.name !== 'AbortError') note(e.message) } finally { if (talking === k) endTalk() }
 }
@@ -624,34 +622,6 @@ const cut = () => { hush(); if (last && working.includes(last.m.status)) api(`/v
 $('cut').onclick = cut
 $('end').onclick = endTalk
 addEventListener('keydown', e => { if (e.key === 'Escape' && talking && !editing) { if ($('cut').hidden) endTalk(); else cut() } })
-
-// hear enregistre jusqu'à 1,2 s de silence après la parole ; le seuil suit le bruit de la pièce.
-async function hear(k) {
-  const src = sound.createMediaStreamSource(k.stream), an = sound.createAnalyser(), data = new Float32Array(an.fftSize = 2048)
-  k.mic = an
-  src.connect(an); k.stream.getTracks().forEach(t => { t.enabled = true })
-  let floor = .01, heard = 0, quiet = 0, from = 0, parts, mr, began
-  const start = () => { parts = []; const p = parts; mr = new MediaRecorder(k.stream); mr.ondataavailable = e => p.push(e.data); mr.start(); began = performance.now() }
-  const finish = () => new Promise(ok => { mr.onstop = ok; mr.stop() })
-  const t0 = performance.now()
-  let prev = t0
-  start()
-  try {
-    for (;;) {
-      await sleep(40)
-      if (talking !== k) { await finish(); return null }
-      const now = performance.now(), dt = now - prev; prev = now
-      an.getFloatTimeDomainData(data)
-      const v = Math.sqrt(data.reduce((s, x) => s + x * x, 0) / data.length), loud = v > Math.max(.008, floor * 3)
-      if (!loud) floor += (v - floor) * .05
-      if (loud) { if (!heard) from = (now - began) / 1000 - .5; heard += dt; quiet = 0 } else quiet += dt
-      if (heard < 200 && quiet > 600) heard = 0 // un choc, une porte
-      if (heard && quiet > 1200) { await finish(); return {blob: new Blob(parts, {type: mr.mimeType}), from: Math.max(0, from)} }
-      if (!heard && now - t0 > 12e4) { await finish(); return null }
-      if (!heard && now - began > 2e4) { await finish(); start() }
-    }
-  } finally { src.disconnect(); k.mic = null; k.stream.getTracks().forEach(t => { t.enabled = false }) }
-}
 
 // Glisser-déposer : fichiers et dossiers
 
