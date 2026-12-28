@@ -87,16 +87,17 @@ func (s *Server) approve(ctx context.Context, id, model string, ok bool) {
 		return
 	}
 	up(func(m *chat.Message) {
-		if n := len(m.Steps); n > 0 {
-			m.Steps[n-1].Pending = false
+		n := len(m.Steps)
+		if n == 0 {
+			return
 		}
+		if ok { // doStep la remet, avec son résultat
+			m.Steps = m.Steps[:n-1]
+			return
+		}
+		m.Steps[n-1].Pending, m.Steps[n-1].Error = false, "refusé par vous"
 	})
 	if !ok {
-		up(func(m *chat.Message) {
-			if n := len(m.Steps); n > 0 {
-				m.Steps[n-1].Error = "refusé par vous"
-			}
-		})
 		p.msgs = append(p.msgs, toolReply(p.tc, "La personne a refusé cette action. Propose autre chose ou arrête-toi."))
 		s.agentLoop(ctx, id, model, p.msgs, up)
 		return

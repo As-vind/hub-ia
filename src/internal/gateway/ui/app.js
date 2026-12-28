@@ -351,7 +351,7 @@ async function send() {
   $('send').disabled = sending = true; note('')
   const i = (chat?.messages.length || 0) + 1 // la réponse suit la question
   try {
-    const r = await api('/vs/send', {chat: cur, model: picked, text, reflect: $('reflect').value, length: $('length').value, online: online.on, agent: agent.on, images: att.filter(a => a.url).map(a => a.url), files: att.filter(a => a.text !== undefined).map(a => ({name: a.name, text: a.text}))})
+    const r = await api('/vs/send', {chat: cur, model: picked, text, reflect: $('reflect').value, length: $('length').value, online: $('online').checked, agent: $('acts').checked, images: att.filter(a => a.url).map(a => a.url), files: att.filter(a => a.text !== undefined).map(a => ({name: a.name, text: a.text}))})
     $('t').value = ''; att = []; drawAtt(); grow()
     hush()
     if (r.chat !== cur) open(r.chat)
@@ -366,14 +366,17 @@ $('reflect').onchange = e => { localStorage.reflect = e.target.value }
 $('length').value = localStorage.length_ || ''
 $('length').onchange = e => { localStorage.length_ = e.target.value }
 
-const agent = {on: localStorage.agent === '1'}
-const drawAgentBtn = () => $('agent').setAttribute('aria-pressed', agent.on)
-$('agent').onclick = () => { agent.on = !agent.on; localStorage.agent = agent.on ? '1' : ''; drawAgentBtn(); if (agent.on) { online.on = false; drawOnline() } }
-drawAgentBtn()
-const online = {on: localStorage.offline !== '1'}
-const drawOnline = () => { $('online').setAttribute('aria-pressed', online.on); $('online').hidden = state.web_search === false }
-$('online').onclick = () => { online.on = !online.on; localStorage.offline = online.on ? '' : '1'; drawOnline() }
+// Options : cochées au départ. Le modèle juge seul s'il doit chercher ou agir.
+const drawOnline = () => { $('online').checked = localStorage.offline !== '1'; $('online-row').hidden = state.web_search === false }
+$('online').onchange = e => { localStorage.offline = e.target.checked ? '' : '1' }
+$('acts').checked = localStorage.noacts !== '1'
+$('acts').onchange = e => { localStorage.noacts = e.target.checked ? '' : '1' }
 drawOnline()
+const options = on => { $('options').hidden = !on; $('opts').setAttribute('aria-expanded', on) }
+$('opts').onclick = () => options($('options').hidden)
+$('acts-set').onclick = () => { options(false); $('go-agent').click() }
+document.addEventListener('pointerdown', e => { if (!$('options').contains(e.target) && e.target !== $('opts')) options(false) })
+$('under').onkeydown = e => { if (e.key === 'Escape' && !$('options').hidden) { e.stopPropagation(); options(false); $('opts').focus() } }
 
 $('add').onclick = () => $('file').click()
 $('file').onchange = e => { take([...e.target.files].map(f => ({file: f, name: f.name}))); e.target.value = '' }
@@ -458,6 +461,7 @@ function needVoice() {
 }
 
 let rec = null
+const micOn = on => { const b = $('mic'); b.classList.toggle('on', on); b.setAttribute('aria-label', on ? 'Terminer la dictée' : 'Dicter'); b.title = on ? 'Terminer : le texte s\'écrit dans le message' : 'Dicter : écrit ce que vous dites' }
 $('mic').onclick = async () => {
   if (rec) { rec.stop(); return }
   if (!state.voice?.ready) { needVoice(); return }
@@ -469,10 +473,10 @@ $('mic').onclick = async () => {
   rec.ondataavailable = e => parts.push(e.data)
   rec.onstop = async () => {
     s.getTracks().forEach(t => t.stop()); const type = rec.mimeType; rec = null
-    $('mic').className = ''; $('mic').textContent = 'Dicter'
+    micOn(false)
     try { await voice(new Blob(parts, {type}), {name: 'Votre voix'}, 0) } catch (e) { note(e.message) }
   }
-  rec.start(); $('mic').className = 'on'; $('mic').textContent = 'Terminer'
+  rec.start(); micOn(true)
 }
 
 // Lecture à voix haute : la réponse est lue phrase par phrase, même pendant qu'elle s'écrit.
@@ -744,16 +748,16 @@ $('lk').onsubmit = async e => {
 
 function usable() { return [...state.models.filter(m => m.decision.engine), ...state.ollama] }
 
-let pickKey = ''
+let pickKey = null
 function drawPick() {
-  const list = usable(), key = list.map(m => m.id + m.vision).join() + picked
+  const list = usable(), key = list.map(m => m.id + m.traits).join() + picked
   if (key === pickKey) return
   pickKey = key
   if (!list.some(m => m.id === picked)) picked = list[0]?.id || ''
-  $('model').replaceChildren(...(list.length ? list : [{id: '', none: 1}]).map(m => { const o = el('option', '', m.none ? 'Aucun modèle' : m.id + (m.vision ? ' (voit les photos)' : '')); o.value = m.id; o.selected = m.id === picked; return o }))
+  $('model').replaceChildren(...(list.length ? list : [{id: '', none: 1}]).map(m => { const o = el('option', '', m.none ? 'Aucun modèle' : m.id + (m.traits?.length ? ` (${m.traits.join(', ')})` : '')); o.value = m.id; o.selected = m.id === picked; return o }))
   if (!chat && !cur) drawChat()
 }
-const pick = id => { picked = localStorage.model = id; pickKey = ''; drawPick() }
+const pick = id => { picked = localStorage.model = id; pickKey = null; drawPick() }
 $('model').onchange = e => pick(e.target.value)
 
 function speed(d) { return d.measured ? num(d.measured) + ' tok/s mesurés' : d.high ? `estimation ${num(d.low)} à ${num(d.high)} tok/s` : '' }
