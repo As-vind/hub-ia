@@ -16,10 +16,18 @@ let picked = localStorage.model || ''
 
 async function api(path, body, method) {
   const opt = method ? {method} : body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}
-  const r = await fetch(path, opt)
+  const r = await fetch(path, opt).catch(e => { throw e instanceof TypeError ? new Error('Hub-IA ne répond pas : il est fermé ou redémarre.') : e })
   const j = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error(j.error?.message || j.error || 'Erreur ' + r.status)
   return j
+}
+
+// Hub-IA fermé, par son icône ou par la page : le dire, et se reconnecter seul quand il revient.
+const mute = 'Hub-IA ne répond plus, nouvelle tentative'
+let lost = 0
+function gone() {
+  $('reopen').textContent = (state.journal ? 'Rouvrez-le depuis le menu Démarrer de Windows' : 'Relancez-le') + ' : cette page se reconnectera toute seule.'
+  $('closed').hidden = false
 }
 
 // Flux du serveur : aucune demande en boucle.
@@ -34,7 +42,13 @@ function listen() {
   on('chat', d => { chat = d; drawChat() })
   on('delta', addDelta)
   on('gone', () => open(''))
-  s.onerror = () => { if (s === source) $('run').textContent = 'Hub-IA ne répond plus, nouvelle tentative' }
+  s.onopen = () => { if (s === source) { clearTimeout(lost); lost = 0; $('closed').hidden = true; if ($('run').textContent === mute) drawRun() } }
+  s.onerror = () => {
+    if (s !== source) return
+    $('run').textContent = mute
+    lost ||= setTimeout(gone, live.update?.status === 'ready' ? 60000 : 4000) // une mise à jour redémarre Hub-IA toute seule
+    if (s.readyState === 2) setTimeout(() => { if (s === source) listen() }, 3000)
+  }
 }
 
 function show(v) {
@@ -707,6 +721,12 @@ async function follow(path, said) {
 }
 
 $('odir').onclick = () => api('/vs/folder', {}).catch(e => { $('lmsg').className = 'err'; $('lmsg').textContent = e.message })
+$('journal').onclick = () => api('/vs/journal', {}).then(() => { $('selfmsg').textContent = '' }, e => { $('selfmsg').textContent = e.message })
+$('quit').onclick = e => {
+  const b = e.currentTarget
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Confirmer : tout arrêter'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Quitter Hub-IA' }, 5000); return }
+  api('/vs/quit', {}).catch(x => { $('selfmsg').textContent = x.message })
+}
 const look = all => api('/vs/search' + (all ? '?all=1' : ''), {}).catch(e => { $('lookmsg').textContent = e.message })
 $('look').onclick = () => { api('/vs/rescan', {}).catch(() => {}); look() }
 $('back').onclick = () => look(1)
@@ -721,6 +741,7 @@ function drawSearch() {
 }
 
 function drawUpdate() {
+  $('self').hidden = !state.journal
   const u = live.update || {}, box = $('upd'), busy = ['checking', 'downloading', 'ready'].includes(u.status)
   $('up-badge').hidden = u.status !== 'available'
   const is = JSON.stringify(u) + state.version
