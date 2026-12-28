@@ -96,10 +96,21 @@ details>div{white-space:pre-wrap;padding:6px 0 0 14px;border-left:2px solid var(
 #options b{font-weight:600;font-size:14px}
 #options small{display:block;font-size:12.5px;line-height:1.45;color:var(--mut)}
 #acts-set{border:0;padding:6px 8px 6px 35px;color:var(--acc)}
-#say{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;max-width:780px;margin:0 auto 8px}
-#say[hidden]{display:none}
-#level{width:90px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
-#level i{display:block;height:100%;width:100%;background:var(--acc);transform-origin:left;transform:scaleX(0)}
+#voice{position:fixed;inset:0;z-index:20;background:#000;color:#f4f6f8;color-scheme:dark}
+#orb{position:absolute;inset:0;width:100%;height:100%}
+#words{position:absolute;inset:auto 0 0;padding:0 20px 28px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;background:linear-gradient(transparent,#000 45%)}
+#words p{margin:0;max-width:680px;overflow-wrap:anywhere}
+#words p:empty{display:none}
+#said{color:#9aa3ad;font-size:14px}
+#heard{color:#9aa3ad;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#spoken{font-size:19px;line-height:1.45;max-height:30vh;overflow:auto}
+#words button{border-color:#3a434c;border-radius:99px;padding:8px 20px;margin:6px 4px 0;background:#000}
+#words button:hover{border-color:#8fd8f5}
+#words :focus-visible{outline-color:#6cc4ee}
+#consent{max-width:680px;padding:16px;border:1px solid #3a434c;border-radius:16px;background:#0c1013}
+#wants{font-weight:600;max-height:24vh;overflow:auto;white-space:pre-wrap}
+#risks{color:#ff9a86;font-size:14px;margin-top:6px}
+#words #allow{background:#8fd8f5;border-color:#8fd8f5;color:#15181b;font-weight:600}
 #mic.on{background:var(--err);color:var(--on)}
 #mic.on svg{display:none}#mic.on .halt{display:block}
 #att{display:flex;flex-wrap:wrap;gap:8px}

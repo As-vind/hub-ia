@@ -193,8 +193,11 @@ Ce dossier est dans celui du programme : pensez-y avant de supprimer ou de dépl
   ce PC. Rien n'est affiché que le fichier du modèle ou une mesure ne permette de dire.
 - Photos (modèles avec vision), sons et micro transcrits par whisper.cpp, fichiers texte.
 - « Écouter » lit une réponse en français, phrase par phrase, même pendant qu'elle s'écrit.
-- Le micro écrit ce que vous dictez. L'onde ouvre une conversation à voix haute : Hub-IA écoute, transcrit après 1,2 s de
-  silence, lit la réponse, puis écoute de nouveau. « Interrompre » ou Échap redonne la parole.
+- Le micro écrit ce que vous dictez. L'onde ouvre une conversation à voix haute, en plein écran, avec
+  l'auréole de Jarvis 2 : Hub-IA écoute, transcrit après 1,2 s de silence, lit la réponse, puis écoute
+  de nouveau. « Interrompre » ou Échap redonne la parole, « Terminer » ferme. Si Hub-IA veut agir sur
+  le PC, l'accord se donne d'un clic, jamais à la voix. L'auréole demande WebGL 2 ; sans elle, la
+  conversation marche quand même.
 - Recherche automatique sur Internet quand la question le demande, avec les sources (voir plus bas).
 - Modèles : recherche Hugging Face avec avis avant téléchargement, reprise après coupure.
 - Un `.gguf` ou un dossier safetensors déposé dans la page est retrouvé sur le disque et

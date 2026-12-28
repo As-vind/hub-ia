@@ -28,7 +28,6 @@
     <div id="bottom">
       <button id="down" hidden>Revenir en bas</button>
       <p id="note" class="err" role="alert" hidden></p>
-      <div id="say" hidden><span id="level" aria-hidden="true"><i></i></span><span id="said" role="status"></span><button type="button" id="cut" hidden>Interrompre</button></div>
       <form id="f">
         <div id="att"></div>
         <textarea id="t" rows="1" aria-label="Message" placeholder="Écrivez, ou déposez une photo, un son, un texte, un modèle"></textarea>
@@ -109,4 +108,15 @@
   <p id="smsg" role="status"></p>
 </div></section>
 <div id="drop" hidden><div>Déposez ici : photo, son, texte ou modèle</div></div>
+<section id="voice" role="dialog" aria-modal="true" aria-label="Conversation à voix haute" hidden>
+  <canvas id="orb" aria-hidden="true"></canvas>
+  <div id="words">
+    <p id="said" role="status"></p>
+    <p id="heard"></p>
+    <p id="spoken"></p>
+    <div id="consent" hidden><p id="wants"></p><div id="risks"></div><div><button type="button" id="deny">Refuser</button><button type="button" id="allow">Autoriser</button></div></div>
+    <div><button type="button" id="cut" hidden>Interrompre</button><button type="button" id="end">Terminer</button></div>
+  </div>
+</section>
+<script src="/ui/voice.js"></script>
 <script src="/ui/app.js"></script>

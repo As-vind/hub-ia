@@ -193,7 +193,7 @@ function foot(v) {
   if (st.dataset.k !== key) { st.dataset.k = key; st.replaceChildren(...out) }
   if (last === v && !sending) $('send').disabled = working.includes(m.status)
 }
-setInterval(() => { if (last && working.includes(last.m.status)) drawStatus() }, 1000)
+setInterval(() => { if (last && working.includes(last.m.status)) { drawStatus(); if (talking && !talking.mic && $('said').textContent !== speaking) said(doing[last.m.status] || 'Je réfléchis', true) } }, 1000)
 
 // Markdown réduit, construit nœud par nœud : le texte du modèle n'est jamais du HTML.
 // Seuls les blocs qui changent sont refaits, donc une réponse de 50 pages reste fluide.
@@ -514,7 +514,7 @@ const canSpeak = () => state.speech?.ready || local('fr') || local('en')
 async function read(i, sample) {
   hush()
   if (!canSpeak()) { note('Lecture à voix haute : ' + (state.speech?.why || 'indisponible') + '.'); return }
-  const ctx = unlock(), r = reading = {chat: cur, i, abort: new AbortController(), nodes: []}, mine = () => r === reading
+  const ctx = unlock(), r = reading = {chat: cur, i, abort: new AbortController(), nodes: [], lines: [], until: 0}, mine = () => r === reading
   feet()
   let at = 0, k = 0
   try {
@@ -530,7 +530,9 @@ async function read(i, sample) {
         while (mine() && at > ctx.currentTime) await sleep(50)
         if (!mine()) return
         const u = new SpeechSynthesisUtterance(block(t).textContent.replace(/\s?\[\d{1,2}(, ?\d{1,2})*\]/g, '')); u.voice = v; u.lang = v.lang
+        r.simulated = true; if (talking) { caption(u.text); said(speaking, true) } // le volume de cette voix ne se mesure pas
         await new Promise(ok => { u.onend = u.onerror = ok; speechSynthesis.speak(u) })
+        r.simulated = false
         continue
       }
       const res = await fetch('/v1/audio/speech', {method: 'POST', headers: {'Content-Type': 'application/json'}, signal: r.abort.signal, body: JSON.stringify({input: t, voice: localStorage.voice || '', response_format: 'wav'})})
@@ -538,12 +540,12 @@ async function read(i, sample) {
       if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error?.message || j.error || 'lecture impossible') }
       const b = await ctx.decodeAudioData(await res.arrayBuffer())
       if (!mine()) return
-      const n = ctx.createBufferSource(); n.buffer = b; n.connect(ctx.destination)
-      at = Math.max(at + .12, ctx.currentTime + .03); n.start(at); at += b.duration
+      const n = ctx.createBufferSource(); n.buffer = b; n.connect(loud())
+      at = Math.max(at + .12, ctx.currentTime + .03); n.start(at); r.lines.push({at, text: block(t).textContent}); r.until = at += b.duration
       r.nodes.push(n); n.onended = () => { r.nodes = r.nodes.filter(x => x !== n) }
     }
     while (mine() && at > ctx.currentTime) await sleep(50)
-  } catch (e) { if (e.name !== 'AbortError') note(e.message) } finally { if (mine()) { reading = null; feet() } }
+  } catch (e) { if (e.name !== 'AbortError') { note(e.message); if (talking) endTalk() } } finally { if (mine()) { reading = null; feet() } }
 }
 
 function drawVoices() {
@@ -562,13 +564,14 @@ globalThis.speechSynthesis?.addEventListener?.('voiceschanged', drawVoices)
 // Conversation à voix haute : écouter, transcrire, envoyer, lire la réponse, recommencer.
 
 let talking = null
-const said = (t, cut) => { $('say').hidden = !t; $('said').textContent = t || ''; $('cut').hidden = !cut; $('level').hidden = t !== listening }
-const listening = 'Je vous écoute'
+const said = (t, cut) => { if ($('said').textContent !== t) $('said').textContent = t; if ($('cut').hidden === !!cut) $('cut').hidden = !cut }
+const listening = 'Je vous écoute', speaking = 'Je réponds'
+const doing = {loading: 'Je charge le modèle', searching: 'Je cherche sur Internet', running: 'J\'exécute la commande'}
 
 function endTalk() {
   const k = talking
   if (!k) return
-  talking = null; k.abort.abort(); k.stream?.getTracks().forEach(t => t.stop()); hush(); said(''); $('talk').setAttribute('aria-pressed', false)
+  talking = null; k.abort.abort(); k.stream?.getTracks().forEach(t => t.stop()); hush(); said(''); $('talk').setAttribute('aria-pressed', false); closeVoice()
 }
 
 $('talk').onclick = async () => {
@@ -579,7 +582,7 @@ $('talk').onclick = async () => {
   if (rec) return
   unlock(); hush(); note('')
   const k = talking = {abort: new AbortController(), turns: 0}
-  $('talk').setAttribute('aria-pressed', true)
+  $('talk').setAttribute('aria-pressed', true); openVoice(); said('J\'ouvre le micro')
   try {
     try { k.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}}) } catch { throw new Error('Le navigateur n\'a pas accès au micro. Autorisez-le pour cette page.') }
     if (talking !== k) { k.stream.getTracks().forEach(t => t.stop()); return }
@@ -592,26 +595,38 @@ $('talk').onclick = async () => {
       said('Je transcris')
       const text = await transcribe(h.blob, k.abort.signal, h.from, k)
       if (talking !== k) return
-      if (!/[\p{L}\p{N}]/u.test(text)) continue
+      if (!/[\p{L}\p{N}]/u.test(text.replace(/\[[^\]]*\]|\([^)]*\)|\*[^*]*\*/g, ''))) continue // « [Musique] », « (rires) » : whisper décrit un bruit
+      $('heard').textContent = text; caption('')
       $('t').value = ($('t').value.trim() + ' ' + text).trim(); grow()
       const i = await send()
       if (i === undefined) break // la raison est déjà affichée
-      said('Je réponds', true)
+      said('Je réfléchis', true)
       const id = cur
-      await read(i)
-      if (cur !== id || talking !== k) break
-      if (chat?.messages[i]?.status === 'error') break
+      for (;;) {
+        await read(i)
+        if (cur !== id || talking !== k) return
+        const m = chat?.messages[i]
+        if (m?.status !== 'waiting') break
+        const yes = await consent(k, m.steps.at(-1))
+        if (talking !== k) return
+        said('Je réfléchis', true)
+        await api(`/vs/chats/${id}/${yes ? 'approve' : 'refuse'}`, {})
+        while (talking === k && chat?.messages[i]?.status === 'waiting') await sleep(50)
+      }
+      if (chat?.messages[i]?.status === 'error') { note(chat.messages[i].error); break }
     }
   } catch (e) { if (e.name !== 'AbortError') note(e.message) } finally { if (talking === k) endTalk() }
 }
 
 const cut = () => { hush(); if (last && working.includes(last.m.status)) api(`/vs/chats/${cur}/stop`, {model: ''}).catch(e => note(e.message)) }
 $('cut').onclick = cut
+$('end').onclick = endTalk
 addEventListener('keydown', e => { if (e.key === 'Escape' && talking && !editing) { if ($('cut').hidden) endTalk(); else cut() } })
 
 // hear enregistre jusqu'à 1,2 s de silence après la parole ; le seuil suit le bruit de la pièce.
 async function hear(k) {
-  const src = sound.createMediaStreamSource(k.stream), an = sound.createAnalyser(), data = new Float32Array(an.fftSize = 2048), bar = $('level').firstChild
+  const src = sound.createMediaStreamSource(k.stream), an = sound.createAnalyser(), data = new Float32Array(an.fftSize = 2048)
+  k.mic = an
   src.connect(an); k.stream.getTracks().forEach(t => { t.enabled = true })
   let floor = .01, heard = 0, quiet = 0, from = 0, parts, mr, began
   const start = () => { parts = []; const p = parts; mr = new MediaRecorder(k.stream); mr.ondataavailable = e => p.push(e.data); mr.start(); began = performance.now() }
@@ -626,7 +641,6 @@ async function hear(k) {
       const now = performance.now(), dt = now - prev; prev = now
       an.getFloatTimeDomainData(data)
       const v = Math.sqrt(data.reduce((s, x) => s + x * x, 0) / data.length), loud = v > Math.max(.008, floor * 3)
-      bar.style.transform = `scaleX(${Math.min(1, v * 8)})`
       if (!loud) floor += (v - floor) * .05
       if (loud) { if (!heard) from = (now - began) / 1000 - .5; heard += dt; quiet = 0 } else quiet += dt
       if (heard < 200 && quiet > 600) heard = 0 // un choc, une porte
@@ -634,7 +648,7 @@ async function hear(k) {
       if (!heard && now - t0 > 12e4) { await finish(); return null }
       if (!heard && now - began > 2e4) { await finish(); start() }
     }
-  } finally { src.disconnect(); bar.style.transform = ''; k.stream.getTracks().forEach(t => { t.enabled = false }) }
+  } finally { src.disconnect(); k.mic = null; k.stream.getTracks().forEach(t => { t.enabled = false }) }
 }
 
 // Glisser-déposer : fichiers et dossiers
