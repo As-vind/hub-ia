@@ -780,7 +780,7 @@ func (s *Server) state() map[string]any {
 		o["traits"] = traits(m)
 		models = append(models, o)
 	}
-	return map[string]any{"version": s.Version, "models_dir": s.Reg.Dir, "models": models, "old_models_dir": strings.Join(s.Cfg.OldModels, " ; "), "scan_pc": s.Cfg.ScanPC, "lan": s.LAN, "copying": s.Reg.Copying(), "ollama": lib,
+	return map[string]any{"version": s.Version, "models_dir": s.Reg.Dir, "models": models, "old_models_dir": strings.Join(s.Cfg.OldModels, " ; "), "scan_pc": s.Cfg.ScanPC, "lan": s.LAN, "journal": s.Journal, "copying": s.Reg.Copying(), "ollama": lib,
 		"machine": mach, "engines": engines, "colibri_error": s.Reg.ToolErr, "voice": s.voiceState(), "speech": s.speechState(), "web_search": s.Cfg.WebSearch, "hf_token": s.Hub.HasToken(), "prefs": s.prefs(), "auto_tune": s.Cfg.AutoTune, "auto_engine": s.Cfg.AutoEngine, "several": mach.Several()}
 }
 

@@ -147,6 +147,7 @@ details>div{white-space:pre-wrap;padding:6px 0 0 14px;border-left:2px solid var(
 .pick{color:var(--acc);font-weight:600}
 dl{display:grid;grid-template-columns:auto 1fr;gap:6px 20px;margin:0}
 dt{color:var(--mut)}dd{margin:0;overflow-wrap:anywhere}
+#closed{position:fixed;top:0;left:0;right:0;z-index:30;padding:12px 18px;text-align:center;background:var(--card);color:var(--fg,inherit);border-bottom:2px solid var(--err)}
 #drop{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 82%,transparent);display:grid;place-items:center;z-index:9}
 #drop div{border:2px dashed var(--acc);border-radius:16px;padding:48px 40px;font-size:19px;background:var(--card)}
 @media(max-width:760px){

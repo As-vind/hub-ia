@@ -33,7 +33,7 @@ func TestOtherDevice(t *testing.T) {
 	if c := ask("GET", "/", "8.8.8.8:5000"); c != http.StatusForbidden {
 		t.Error("Internet :", c)
 	}
-	for _, p := range []string{"POST /vs/agent", "GET /vs/agent", "POST /vs/agent/keyscan", "POST /vs/models/remove", "POST /vs/hub/token", "POST /vs/savoir/clear", "POST /vs/chats/x/approve", "POST /vs/chats/x/delete", "POST /vs/folder", "POST /vs/quit", "POST /vs/update/apply"} {
+	for _, p := range []string{"POST /vs/agent", "GET /vs/agent", "POST /vs/agent/keyscan", "POST /vs/models/remove", "POST /vs/hub/token", "POST /vs/savoir/clear", "POST /vs/chats/x/approve", "POST /vs/chats/x/delete", "POST /vs/folder", "POST /vs/quit", "POST /vs/journal", "POST /vs/update/apply"} {
 		m, path, _ := strings.Cut(p, " ")
 		if c := ask(m, path, "10.254.253.252:5000"); c != http.StatusForbidden {
 			t.Error(p, c)

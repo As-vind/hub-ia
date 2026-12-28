@@ -8,11 +8,21 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"runtime"
 	"slices"
 	"time"
 )
 
-const failed = "HUBIA_MAJ_ANNULEE" // raison transmise à l'ancienne version remise en place
+const (
+	failed = "HUBIA_MAJ_ANNULEE" // raison transmise à l'ancienne version remise en place
+	again  = "HUBIA_RELANCE"     // lancé par la mise à jour, et non par la personne
+)
+
+// Relaunched dit si cette version vient d'être lancée par la mise à jour.
+func Relaunched() bool {
+	defer os.Unsetenv(again)
+	return os.Getenv(again) != ""
+}
 
 // Relaunch démarre la nouvelle version, une fois l'ancienne arrêtée. Si elle ne répond pas,
 // l'ancienne est remise en place et repart : une mauvaise version ne bloque jamais Hub-IA.
@@ -48,22 +58,35 @@ func Relaunch(exe string, args []string, addr string, limit time.Duration) error
 
 func start(exe string, args []string) (*exec.Cmd, error) {
 	c := exec.Command(exe, args...)
-	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
+	c.Env = append(os.Environ(), again+"=1")
+	if runtime.GOOS != "windows" { // sous Windows, chaque version ouvre son propre journal
+		c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
+	}
 	return c, c.Start()
 }
 
 // Ping rend la version de Hub-IA qui répond à cette adresse, ou "".
-func Ping(addr string) string {
+func Ping(addr string) string { return ask(addr)["hub-ia"] }
+
+// Ready : un Hub-IA répond à cette adresse et n'est pas en train de se fermer.
+func Ready(addr string) bool {
+	v := ask(addr)
+	return v["hub-ia"] != "" && v[Closing] == ""
+}
+
+// Closing : clé ajoutée à la réponse de /vs/ping pendant l'arrêt.
+const Closing = "fermeture"
+
+func ask(addr string) (v map[string]string) {
 	h := http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{Proxy: nil}}
 	defer h.CloseIdleConnections()
 	res, err := h.Get("http://" + Local(addr) + "/vs/ping")
 	if err != nil {
-		return ""
+		return nil
 	}
 	defer res.Body.Close()
-	var v map[string]string
 	json.NewDecoder(res.Body).Decode(&v)
-	return v["hub-ia"]
+	return v
 }
 
 // Local : « 0.0.0.0:8888 » s'écoute, mais ne se visite pas.

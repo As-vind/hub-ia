@@ -60,7 +60,7 @@ Function ${un}CloseApp
     Sleep 500
     IntOp $1 $1 + 1
   ${LoopUntil} $1 > 20
-  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Hub-IA est encore ouvert. Fermez sa fenêtre, puis cliquez sur Réessayer." /SD IDCANCEL IDRETRY again
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Hub-IA est encore ouvert. Quittez-le par son icône, près de l'horloge, ou fermez sa fenêtre noire, puis cliquez sur Réessayer." /SD IDCANCEL IDRETRY again
   SetErrorLevel 2
   Abort
   done:
@@ -92,8 +92,8 @@ Section "Hub-IA" Main
   SetOutPath "$INSTDIR\engines"
   File /r "${ROOT}/engines/*"
   SetOutPath "$INSTDIR"
-  ; La fenêtre du journal démarre réduite ; la page s'ouvre dans le navigateur.
-  CreateShortcut "$SMPROGRAMS\Hub-IA.lnk" "$INSTDIR\hub-ia.exe" "-open" "$INSTDIR\hub-ia.ico" 0 SW_SHOWMINIMIZED "" "Modèles d'IA sur ce PC"
+  ; Aucune console : la page s'ouvre dans le navigateur, une icône reste près de l'horloge.
+  CreateShortcut "$SMPROGRAMS\Hub-IA.lnk" "$INSTDIR\hub-ia.exe" "-open" "$INSTDIR\hub-ia.ico" 0 SW_SHOWNORMAL "" "Modèles d'IA sur ce PC"
   WriteUninstaller "$INSTDIR\desinstaller.exe"
   WriteRegStr HKCU "${KEY}" "DisplayName" "Hub-IA"
   WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}"
@@ -109,17 +109,17 @@ Section "Hub-IA" Main
 SectionEnd
 
 Section "Icône sur le Bureau" Desktop
-  CreateShortcut "$DESKTOP\Hub-IA.lnk" "$INSTDIR\hub-ia.exe" "-open" "$INSTDIR\hub-ia.ico" 0 SW_SHOWMINIMIZED
+  CreateShortcut "$DESKTOP\Hub-IA.lnk" "$INSTDIR\hub-ia.exe" "-open" "$INSTDIR\hub-ia.ico" 0 SW_SHOWNORMAL
 SectionEnd
 
 Section /o "Démarrer avec Windows" Startup
-  CreateShortcut "$SMSTARTUP\Hub-IA.lnk" "$INSTDIR\hub-ia.exe" "" "$INSTDIR\hub-ia.ico" 0 SW_SHOWMINIMIZED
+  CreateShortcut "$SMSTARTUP\Hub-IA.lnk" "$INSTDIR\hub-ia.exe" "serve" "$INSTDIR\hub-ia.ico" 0 SW_SHOWNORMAL
 SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${Main} "Le programme et ses moteurs."
   !insertmacro MUI_DESCRIPTION_TEXT ${Desktop} "Un raccourci sur le Bureau."
-  !insertmacro MUI_DESCRIPTION_TEXT ${Startup} "Hub-IA se lance, fenêtre réduite, à l'ouverture de session."
+  !insertmacro MUI_DESCRIPTION_TEXT ${Startup} "Hub-IA se lance sans rien afficher à l'ouverture de session. Son icône est près de l'horloge."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 ; Seuls les fichiers posés par Hub-IA sont effacés : jamais le dossier d'installation entier,

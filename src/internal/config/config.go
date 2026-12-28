@@ -15,6 +15,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"hub-ia/internal/hw"
 )
 
 type Config struct {
@@ -22,6 +24,7 @@ type Config struct {
 	OldListen string   `json:"-"`          // l'adresse d'avant, gardée en plus tant que « listen » n'est pas choisi
 	ModelsDir string   `json:"models_dir"` // dossier surveillé
 	DataDir   string   `json:"data_dir"`   // manifestes, journaux, mesures
+	Notice    string   `json:"-"`          // à écrire dans le journal
 	OldModels []string `json:"-"`          // dossiers de modèles d'avant, lus sur place
 	Context   int      `json:"context"`    // tokens de contexte ; 0 : choisi selon le modèle et la mémoire
 	KeepAlive string   `json:"keep_alive"` // "5m" ; "-1" : ne jamais décharger
@@ -131,7 +134,7 @@ func (c *Config) Resolve() error {
 		c.DataDir = filepath.Join(base, "hub-ia", "data")
 		old := filepath.Join(base, oldName, "data")
 		if err := adopt(old, c.DataDir); err != nil { // disque plein... : les conversations d'abord
-			fmt.Fprintf(os.Stderr, "%v\nCette fois, Hub-IA travaille dans %s ; la copie sera retentée au prochain lancement.\n", err, old)
+			c.Notice = fmt.Sprintf("%v. Cette fois, Hub-IA travaille dans %s ; la copie sera retentée au prochain lancement", err, old)
 			c.DataDir = old
 		}
 	}
@@ -191,7 +194,9 @@ func (c *Config) Resolve() error {
 		}
 		for _, n := range names {
 			// Lancer Python pour de vrai : sous Windows, « python » peut n'être que le raccourci du Store.
-			if exec.Command(n[0], append(n[1:], "-c", "import sys; sys.exit(sys.version_info < (3, 10))")...).Run() == nil {
+			try := exec.Command(n[0], append(n[1:], "-c", "import sys; sys.exit(sys.version_info < (3, 10))")...)
+			hw.HideWindow(try)
+			if try.Run() == nil {
 				c.Python = n
 				break
 			}
