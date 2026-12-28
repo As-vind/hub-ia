@@ -172,6 +172,7 @@ type result struct {
 	content, thinking string
 	tools             []toolCall
 	reason            string
+	model             string // celui que le moteur dit avoir utilisé
 	prompt, tokens    int
 	start, loaded     time.Time
 	first, last       time.Time
@@ -289,6 +290,7 @@ func (res *result) read(body io.Reader, emit func(delta)) error {
 		}
 		var ch struct {
 			Error   json.RawMessage
+			Model   string
 			Choices []struct {
 				Text  string
 				Delta struct {
@@ -319,6 +321,7 @@ func (res *result) read(body io.Reader, emit func(delta)) error {
 		if ch.Progress != nil && res.progress != nil && ch.Progress.Total > 0 {
 			res.progress(ch.Progress.Processed / ch.Progress.Total)
 		}
+		res.model = cmp.Or(ch.Model, res.model)
 		if ch.Usage != nil {
 			res.prompt, res.tokens = ch.Usage.Prompt, ch.Usage.Completion
 		}

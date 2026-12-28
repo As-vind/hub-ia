@@ -9,7 +9,7 @@ import (
 )
 
 // Hub-IA répond aussi aux autres appareils de la maison : ils discutent et ajoutent des
-// modèles. Agir sur ce PC, régler l'agent ou effacer un modèle ne se fait que sur place :
+// modèles. Agir sur ce PC, régler l'agent, effacer un modèle ou une conversation ne se fait que sur place :
 // la page n'a pas de mot de passe, et le réseau peut accueillir des invités.
 
 // peer rend l'adresse de l'appareil qui demande.

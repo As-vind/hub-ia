@@ -113,6 +113,9 @@ func tidy(s string) string {
 // dans budget octets. La question, avant-dernier message, reste toujours.
 func older(ms []chat.Message, from, room, budget int) int {
 	n := len(ms) - 2
+	for _, f := range ms[n+1].Sources { // les pages trouvées pour la question
+		budget -= len(f.Text)
+	}
 	for i := n; i >= from; i-- {
 		budget -= len(ms[i].Content)
 		for _, f := range ms[i].Files {

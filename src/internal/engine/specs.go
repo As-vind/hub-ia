@@ -428,10 +428,10 @@ func OllamaLibrary() []OllamaModel {
 	return out
 }
 
-// OllamaSpec sert un modèle de la bibliothèque : le démon Ollama garde son propre
-// ordonnanceur, donc une seule clé suffit pour tous ses modèles.
+// OllamaSpec sert un modèle de la bibliothèque. La clé contient son nom : avec une clé commune,
+// le moteur déjà ouvert était rendu tel quel et l'ancien modèle continuait de répondre.
 func OllamaSpec(c *config.Config, name string) (Spec, error) {
-	s := Spec{Key: router.Ollama, ModelID: OllamaPrefix + name, Engine: router.Ollama, Health: "/api/version", Upstream: name}
+	s := Spec{Key: router.Ollama + "|" + name, ModelID: OllamaPrefix + name, Engine: router.Ollama, Health: "/api/version", Upstream: name}
 	if c.OllamaURL != "" {
 		s.URL = strings.TrimSuffix(c.OllamaURL, "/")
 		s.Release = func() { unloadOllama(s.URL) }

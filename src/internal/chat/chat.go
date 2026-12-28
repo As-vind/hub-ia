@@ -65,7 +65,8 @@ type Message struct {
 	Files     []File          `json:"files,omitempty"`
 	Think     bool            `json:"think,omitempty"`      // question à laisser réfléchir avant de répondre
 	Reflect   string          `json:"reflect,omitempty"`    // "auto" : réfléchir si la question le mérite ; "always" ; sinon jamais
-	Length    string          `json:"length,omitempty"`     // "normal", "long" ; vide : réponse courte et directe
+	Length    string          `json:"length,omitempty"`     // "short", "long" ; sinon : selon la question
+	Voice     bool            `json:"voice,omitempty"`      // question posée à voix haute, réponse écoutée
 	Full      bool            `json:"full,omitempty"`       // lire les longs fichiers en entier
 	Parts     bool            `json:"parts,omitempty"`      // réponse faite sur les passages utiles d'un long fichier
 	Used      int             `json:"used,omitempty"`       // tokens occupés dans le contexte à la fin de cette réponse
@@ -82,7 +83,9 @@ type Message struct {
 	Query     string          `json:"query,omitempty"`      // mots ou adresses envoyés au service de recherche
 	Sources   []Source        `json:"sources,omitempty"`
 	WebError  string          `json:"web_error,omitempty"`
-	Model     string          `json:"model,omitempty"`
+	Model     string          `json:"model,omitempty"`  // demandé, puis celui qui répond vraiment
+	Engine    string          `json:"engine,omitempty"` // moteur qui l'a servi ; vide tant que le modèle n'est pas prêt
+	Before    string          `json:"before,omitempty"` // modèle qui a écrit le début, quand un autre poursuit
 	Status    string          `json:"status,omitempty"`
 	Error     string          `json:"error,omitempty"`
 	Slow      string          `json:"slow,omitempty"` // pourquoi ce modèle sera lent ici, su dès son chargement
@@ -102,6 +105,7 @@ type Chat struct {
 	Title     string    `json:"title"`
 	Model     string    `json:"model"`
 	Favorite  bool      `json:"favorite,omitempty"`
+	Archived  bool      `json:"archived,omitempty"` // rangée hors de la liste principale
 	Created   time.Time `json:"created"`
 	Updated   time.Time `json:"updated"`
 	Messages  []Message `json:"messages"`
@@ -162,6 +166,7 @@ type Summary struct {
 	Updated  time.Time `json:"updated"`
 	Status   string    `json:"status,omitempty"` // celui de la dernière réponse
 	Favorite bool      `json:"favorite,omitempty"`
+	Archived bool      `json:"archived,omitempty"`
 }
 
 func (s *Store) List() []Summary {
@@ -169,7 +174,7 @@ func (s *Store) List() []Summary {
 	defer s.mu.Unlock()
 	out := []Summary{}
 	for _, c := range s.chats {
-		x := Summary{ID: c.ID, Title: c.Title, Model: c.Model, Updated: c.Updated, Favorite: c.Favorite}
+		x := Summary{ID: c.ID, Title: c.Title, Model: c.Model, Updated: c.Updated, Favorite: c.Favorite, Archived: c.Archived}
 		if n := len(c.Messages); n > 0 {
 			x.Status = c.Messages[n-1].Status
 		}
@@ -230,6 +235,7 @@ func (s *Store) Begin(id, model string, q *Message, resume bool, cancel func()) 
 	}
 	switch {
 	case q != nil:
+		c.Archived = false // reprise : elle revient dans la liste
 		c.Messages = append(c.Messages, *q, Message{Role: "assistant"})
 	case n == 0:
 		return "", errors.New("conversation vide")
@@ -239,6 +245,13 @@ func (s *Store) Begin(id, model string, q *Message, resume bool, cancel func()) 
 		c.Messages[n-1] = Message{Role: "assistant"}
 	}
 	m := &c.Messages[len(c.Messages)-1]
+	if m.Model != model {
+		m.Before = ""
+		if m.Content != "" {
+			m.Before = m.Model
+		}
+	}
+	m.Engine = ""
 	m.Model, m.Status, m.Error, m.Start, m.End, m.Progress = model, Queued, "", now, time.Time{}, 0
 	c.Model, c.Updated, c.cancel = model, now, cancel
 	c.version++
@@ -326,6 +339,19 @@ func (s *Store) SetFavorite(id string, on bool) error {
 	return nil
 }
 
+// SetArchived range une conversation à part, ou la remet dans la liste. Sa date ne change pas.
+func (s *Store) SetArchived(id string, on bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c := s.chats[id]
+	if c == nil {
+		return ErrMissing
+	}
+	c.Archived = on
+	s.save(c)
+	return nil
+}
+
 func (s *Store) Rename(id, title string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -346,16 +372,22 @@ func (s *Store) Delete(id string) error {
 	s.Stop(id)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.chats[id] == nil {
+	c := s.chats[id]
+	if c == nil {
 		return ErrMissing
 	}
-	for _, m := range s.chats[id].Messages {
+	// Le disque d'abord : si Windows refuse, la conversation reste visible et l'erreur est
+	// dite, au lieu de la voir revenir au prochain démarrage.
+	if err := os.RemoveAll(filepath.Join(s.Dir, id)); err != nil {
+		return err
+	}
+	for _, m := range c.Messages {
 		for _, n := range m.Images {
 			os.Remove(filepath.Join(s.Dir, "images", n))
 		}
 	}
 	delete(s.chats, id)
-	return os.RemoveAll(filepath.Join(s.Dir, id))
+	return nil
 }
 
 // Suspend est appelé à la fermeture de Hub-IA.

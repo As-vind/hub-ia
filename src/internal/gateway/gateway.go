@@ -21,6 +21,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"hub-ia/internal/agent"
@@ -47,8 +48,10 @@ type Server struct {
 	Update  *update.Updater
 	Squeeze *squeeze.Squeezer
 	exams   exams
-	Quit    func()   // arrêt propre du programme
-	copies  sync.Map // copies en cours vers le dossier des modèles
+	Quit    func()      // arrêt propre du programme
+	Closing atomic.Bool // arrêt en cours
+	Journal string      // fichier du journal ; vide : il s'affiche dans la console
+	copies  sync.Map    // copies en cours vers le dossier des modèles
 	Cfg     *config.Config
 	Reg     *registry.Registry
 	Engines *engine.Manager
@@ -131,7 +134,24 @@ func (s *Server) Handler() http.Handler {
 		}
 		reply(w, 200, ok)
 	})
-	m.HandleFunc("GET /vs/ping", func(w http.ResponseWriter, _ *http.Request) { reply(w, 200, map[string]string{"hub-ia": s.Version}) })
+	m.HandleFunc("GET /vs/ping", func(w http.ResponseWriter, _ *http.Request) {
+		v := map[string]string{"hub-ia": s.Version}
+		if s.Closing.Load() {
+			v[update.Closing] = "1"
+		}
+		reply(w, 200, v)
+	})
+	m.HandleFunc("POST /vs/journal", s.onlyHere(func(w http.ResponseWriter, r *http.Request) { // s'ouvre dans le Bloc-notes de ce PC
+		if s.Journal == "" {
+			s.fail(w, r, 404, "le journal s'affiche dans la console de Hub-IA")
+			return
+		}
+		if err := hw.OpenFolder(s.Journal); err != nil {
+			s.fail(w, r, 500, "impossible d'ouvrir le journal : "+err.Error())
+			return
+		}
+		reply(w, 200, ok)
+	}))
 	m.HandleFunc("POST /vs/quit", func(w http.ResponseWriter, r *http.Request) {
 		if s.here(w, r) {
 			reply(w, 202, ok)

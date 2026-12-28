@@ -12,14 +12,22 @@ const waiting = s => s === 'waiting'
 let state = {models: [], ollama: []}, live = {running: {}, downloads: []}, chats = []
 let cur = '', view = 'chat', chat = null, source = null
 let served = '' // version du programme : après une mise à jour, la page doit suivre
-let picked = localStorage.model || ''
+let picked = localStorage.model || '', wanted = picked // choisi par la personne ; picked en diffère tant que ce modèle manque dans la liste
 
 async function api(path, body, method) {
   const opt = method ? {method} : body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}
-  const r = await fetch(path, opt)
+  const r = await fetch(path, opt).catch(e => { throw e instanceof TypeError ? new Error('Hub-IA ne répond pas : il est fermé ou redémarre.') : e })
   const j = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error(j.error?.message || j.error || 'Erreur ' + r.status)
   return j
+}
+
+// Hub-IA fermé, par son icône ou par la page : le dire, et se reconnecter seul quand il revient.
+const mute = 'Hub-IA ne répond plus, nouvelle tentative'
+let lost = 0
+function gone() {
+  $('reopen').textContent = (state.journal ? 'Rouvrez-le depuis le menu Démarrer de Windows' : 'Relancez-le') + ' : cette page se reconnectera toute seule.'
+  $('closed').hidden = false
 }
 
 // Flux du serveur : aucune demande en boucle.
@@ -34,7 +42,13 @@ function listen() {
   on('chat', d => { chat = d; drawChat() })
   on('delta', addDelta)
   on('gone', () => open(''))
-  s.onerror = () => { if (s === source) $('run').textContent = 'Hub-IA ne répond plus, nouvelle tentative' }
+  s.onopen = () => { if (s === source) { clearTimeout(lost); lost = 0; $('closed').hidden = true; if ($('run').textContent === mute) drawRun() } }
+  s.onerror = () => {
+    if (s !== source) return
+    $('run').textContent = mute
+    lost ||= setTimeout(gone, live.update?.status === 'ready' ? 60000 : 4000) // une mise à jour redémarre Hub-IA toute seule
+    if (s.readyState === 2) setTimeout(() => { if (s === source) listen() }, 3000)
+  }
 }
 
 function show(v) {
@@ -55,31 +69,112 @@ function open(id) {
 
 // Liste des conversations
 
-let editing = ''
+let editing = '', archives = false
 function drawChats() {
-  if (editing && $('chats').contains(document.activeElement)) return
+  // Seule la saisie d'un titre bloque le dessin : un simple clic donne aussi le focus à son bouton.
+  if (editing && document.activeElement?.matches('#chats input')) return
   const box = $('chats'), top = box.scrollTop
   box.textContent = ''
-  const day = new Date().setHours(0, 0, 0, 0)
+  const day = new Date().setHours(0, 0, 0, 0), main = chats.filter(c => !c.archived), old = chats.filter(c => c.archived)
   let group = ''
-  for (const c of [...chats.filter(c => c.favorite), ...chats.filter(c => !c.favorite)]) {
+  for (const c of [...main.filter(c => c.favorite), ...main.filter(c => !c.favorite)]) {
     const t = +new Date(c.updated), g = c.favorite ? 'Favoris' : t >= day ? "Aujourd'hui" : t >= day - 864e5 ? 'Hier' : t >= day - 6048e5 ? 'Cette semaine' : 'Plus ancien'
     if (g !== group) box.append(el('h3', '', group = g))
-    const on = c.id === cur && view === 'chat'
-    if (editing === c.id) { box.append(editor(c)); continue }
-    const row = el('div', 'c' + (on ? ' on' : ''))
-    const b = btn(c.title, () => { editing = ''; open(c.id) })
-    if (on) b.setAttribute('aria-current', 'page')
-    row.append(b)
-    if (working.includes(c.status)) { const d = el('span', 'dot'); d.title = 'Réponse en cours'; row.append(d) }
-    const more = btn('…', () => { editing = c.id; drawChats() }, 'more')
-    more.setAttribute('aria-label', 'Renommer ou supprimer ' + c.title)
+    box.append(chatRow(c))
+  }
+  if (old.length) {
+    const b = btn(`Archives (${old.length})`, () => { archives = !archives; drawChats(); $('chats').querySelector('.arch').focus() }, 'arch')
+    b.setAttribute('aria-expanded', archives)
+    box.append(b)
+    if (archives) box.append(...old.map(chatRow))
+  }
+  box.scrollTop = top
+}
+
+function chatRow(c) {
+  if (editing === c.id) return editor(c)
+  const on = c.id === cur && view === 'chat', row = el('div', 'c' + (on ? ' on' : ''))
+  const b = btn(c.title, () => { editing = ''; open(c.id) })
+  if (on) b.setAttribute('aria-current', 'page')
+  row.append(b)
+  if (working.includes(c.status)) { const d = el('span', 'dot'); d.title = 'Réponse en cours'; row.append(d) }
+  if (!c.archived) {
     const star = btn(c.favorite ? '★' : '☆', async () => { try { await api(`/vs/chats/${c.id}/favorite`, {favorite: !c.favorite}) } catch (e) { note(e.message) } }, 'more star' + (c.favorite ? ' on' : ''))
     star.title = c.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'
     star.setAttribute('aria-label', star.title + ' : ' + c.title); star.setAttribute('aria-pressed', !!c.favorite)
-    row.append(star, more); box.append(row)
+    row.append(star)
   }
-  box.scrollTop = top
+  const more = btn('…', () => chatMenu(c, more), 'more')
+  more.dataset.menu = c.id
+  more.title = 'Renommer, archiver, supprimer'
+  more.setAttribute('aria-label', 'Actions : ' + c.title); more.setAttribute('aria-haspopup', 'menu'); more.setAttribute('aria-expanded', menu?.id === c.id)
+  row.append(more)
+  return row
+}
+
+// Menu « … ». Posé sur la page et non dans la liste : elle défile, coupe ce qui dépasse et se redessine.
+
+let menu = null // {id, box}
+const menuButton = id => $('chats').querySelector(`[data-menu="${CSS.escape(id)}"]`)
+function closeMenu(focus) {
+  if (!menu) return
+  const b = menuButton(menu.id)
+  menu.box.remove(); menu = null
+  b?.setAttribute('aria-expanded', false)
+  if (focus) b?.focus()
+}
+
+function chatMenu(c, from) {
+  const again = menu?.id === c.id
+  closeMenu()
+  if (again) return
+  const box = el('div'), away = state.here === false
+  box.id = 'cmenu'; box.setAttribute('role', 'menu'); box.setAttribute('aria-label', 'Actions : ' + c.title)
+  const item = (text, on, cls) => { const b = btn(text, on, cls); b.setAttribute('role', 'menuitem'); box.append(b); return b }
+  item('Renommer', () => { closeMenu(); editing = c.id; drawChats(); $('chats').querySelector('input')?.select() })
+  item(c.archived ? 'Désarchiver' : 'Archiver', async () => {
+    try { await api(`/vs/chats/${c.id}/archive`, {archived: !c.archived}) } catch (e) { box.querySelector('.err')?.remove(); box.append(el('p', 'err small', e.message)); return }
+    chats = chats.map(x => x.id === c.id ? {...x, archived: !c.archived} : x)
+    closeMenu()
+    if (!c.archived && c.id === cur && view === 'chat') open(''); else drawChats()
+  })
+  const del = item('Supprimer', () => { closeMenu(); askDelete(c) }, 'err')
+  if (away) { del.disabled = true; box.append(el('p', 'mut small', 'Suppression possible seulement depuis le PC où tourne Hub-IA.')) }
+  document.body.append(box)
+  menu = {id: c.id, box}
+  from.setAttribute('aria-expanded', true)
+  const r = from.getBoundingClientRect(), h = box.offsetHeight
+  box.style.left = Math.max(8, Math.min(r.left, innerWidth - box.offsetWidth - 8)) + 'px'
+  box.style.top = Math.max(8, r.bottom + 4 + h > innerHeight ? r.top - h - 4 : r.bottom + 4) + 'px'
+  box.onkeydown = e => {
+    const l = [...box.querySelectorAll('button:enabled')], i = l.indexOf(document.activeElement)
+    const to = {ArrowDown: i + 1, ArrowUp: i - 1 + l.length, Home: 0, End: l.length - 1}[e.key]
+    if (to !== undefined) { e.preventDefault(); l[to % l.length].focus() }
+    if (e.key === 'Escape') { e.stopPropagation(); closeMenu(true) }
+    if (e.key === 'Tab') closeMenu(true)
+  }
+  box.querySelector('button').focus()
+}
+document.addEventListener('pointerdown', e => { if (menu && !menu.box.contains(e.target) && !e.target.closest('[data-menu]')) closeMenu() })
+$('chats').addEventListener('scroll', () => closeMenu(), {passive: true})
+addEventListener('resize', () => closeMenu())
+
+function askDelete(c) {
+  const d = el('dialog'), err = el('p', 'err'), no = btn('Annuler', () => d.close()), acts = el('div', 'act')
+  const yes = btn('Supprimer', async () => {
+    yes.disabled = true
+    try { await api(`/vs/chats/${c.id}/delete`, {}) } catch (e) { err.textContent = e.message; yes.disabled = false; return }
+    d.close()
+    chats = chats.filter(x => x.id !== c.id)
+    if (c.id === cur) open(''); else drawChats()
+  }, 'danger')
+  const h = el('h2', '', 'Supprimer cette conversation ?')
+  h.id = 'del-title'; d.setAttribute('aria-labelledby', h.id)
+  acts.append(no, yes)
+  d.append(h, el('p', '', `« ${c.title} » et ses photos seront effacées de ce PC, sans retour possible.`), el('p', 'mut small', 'Les fiches gardées dans « Savoir » restent.'), err, acts)
+  d.onclose = () => { d.remove(); menuButton(c.id)?.focus() }
+  document.body.append(d)
+  d.showModal(); no.focus()
 }
 
 function editor(c) {
@@ -87,10 +182,7 @@ function editor(c) {
   i.value = c.title; i.setAttribute('aria-label', 'Titre')
   const save = async () => { try { await api(`/vs/chats/${c.id}/rename`, {title: i.value}); c.title = i.value } catch {} end() }
   i.onkeydown = e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') end() }
-  row.append(i, btn('Renommer', save), btn('Supprimer', async e => {
-    if (e.target.dataset.sure) { await api(`/vs/chats/${c.id}/delete`, {}); chats = chats.filter(x => x !== c); end(); if (c.id === cur) open('') }
-    else { e.target.dataset.sure = 1; e.target.textContent = 'Supprimer pour de bon' }
-  }), btn('Annuler', end))
+  row.append(i, btn('Renommer', save), btn('Annuler', end))
   return row
 }
 
@@ -114,7 +206,7 @@ function drawChat() {
     return
   }
   const asked = chat.messages.findLast(m => m.role === 'user')
-  if (asked) $('length').value = asked.length || ''
+  if (asked) $('length').value = lengths(asked.length)
   chat.messages.forEach((m, i) => log.append(m.role === 'user' ? question(m) : answer(m, i, i === chat.messages.length - 1)))
   log.scrollTop = log.scrollHeight; stick = true; $('down').hidden = true
   drawStatus()
@@ -129,10 +221,10 @@ function question(m) {
 }
 
 function answer(m, i, isLast) {
-  const d = el('div', 'a'), think = el('details'), tx = el('div'), steps = el('div', 'steps'), body = el('div'), src = el('div', 'src'), st = el('div', 'st')
+  const d = el('div', 'a'), who = el('div', 'who'), think = el('details'), tx = el('div'), steps = el('div', 'steps'), body = el('div'), src = el('div', 'src'), st = el('div', 'st')
   think.append(el('summary', '', 'Réflexion'), tx); think.hidden = !m.thinking; tx.textContent = m.thinking || ''
-  d.append(think, steps, body, src, st)
-  const v = {m, think, tx, steps, body, src, st, blocks: [], i, isLast}
+  d.append(who, think, steps, body, src, st)
+  const v = {m, who, think, tx, steps, body, src, st, blocks: [], i, isLast}
   views.push(v)
   render(v)
   if (isLast) last = v; else foot(v)
@@ -158,9 +250,18 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) docu
 
 function drawStatus() { if (last) foot(last) }
 
+// who écrit au-dessus de chaque réponse le modèle qui l'a vraiment faite, tel que le serveur l'a constaté.
+function who(v) {
+  const m = v.m, before = chat?.messages.slice(0, v.i).findLast(x => x.role === 'assistant' && x.model)?.model
+  const name = working.includes(m.status) && !m.engine ? m.model + ', pas encore chargé' : (m.before ? m.before + ', puis ' : '') + (m.model || '')
+  const t = before && m.model && before !== m.model ? `Changement de modèle : ${name}` : name
+  if (v.who.textContent !== t) v.who.textContent = t
+}
+
 function foot(v) {
   const m = v.m, st = v.st, r = live.running || {}, now = Date.now() / 1000, since = +new Date(m.start) / 1000
   const out = []
+  who(v)
   const act = (t, f) => out.push(btn(t, f))
   const run = a => api(`/vs/chats/${cur}/${a}`, {model: a === 'stop' ? '' : picked}).catch(e => note(e.message))
   if (working.includes(m.status)) {
@@ -176,7 +277,8 @@ function foot(v) {
     if (m.error) out.push(el('div', 'err', m.error))
     const tail = {stopped: 'Arrêté', interrupted: 'Hub-IA a été fermé pendant la réponse', full: 'Mémoire de conversation pleine', waiting: 'En attente de votre accord'}[m.status]
     if (tail) out.push(el('span', '', tail))
-    if (m.model) out.push(el('span', '', m.model + (m.tokens ? `, ${m.tokens} tokens` : '') + (m.speed ? `, ${num(m.speed)} tok/s` : '') + (m.end && m.start ? `, ${span((new Date(m.end) - new Date(m.start)) / 1000)}` : '')))
+    const facts = [m.tokens && `${m.tokens} tokens`, m.speed && `${num(m.speed)} tok/s`, m.end && m.start && span((new Date(m.end) - new Date(m.start)) / 1000)].filter(Boolean)
+    if (facts.length) out.push(el('span', '', facts.join(', ')))
     if (m.content) act(reading?.i === v.i && reading.chat === cur ? 'Arrêter la lecture' : 'Écouter', () => reading?.i === v.i ? hush() : read(v.i))
     if (m.content) act('Copier', async e => { await navigator.clipboard.writeText(m.content); e.target.textContent = 'Copié' })
     if (v.isLast) {
@@ -193,7 +295,7 @@ function foot(v) {
   if (st.dataset.k !== key) { st.dataset.k = key; st.replaceChildren(...out) }
   if (last === v && !sending) $('send').disabled = working.includes(m.status)
 }
-setInterval(() => { if (last && working.includes(last.m.status)) { drawStatus(); if (talking && !talking.mic && $('said').textContent !== speaking) said(doing[last.m.status] || 'Je réfléchis', true) } }, 1000)
+setInterval(() => { if (last && working.includes(last.m.status)) { drawStatus(); if (talking && !talking.open && $('consent').hidden && ![speaking, writing].includes($('said').textContent)) said(doing[last.m.status] || 'Je réfléchis', true) } }, 1000)
 
 // Markdown réduit, construit nœud par nœud : le texte du modèle n'est jamais du HTML.
 // Seuls les blocs qui changent sont refaits, donc une réponse de 50 pages reste fluide.
@@ -351,7 +453,7 @@ async function send() {
   $('send').disabled = sending = true; note('')
   const i = (chat?.messages.length || 0) + 1 // la réponse suit la question
   try {
-    const r = await api('/vs/send', {chat: cur, model: picked, text, reflect: $('reflect').value, length: $('length').value, online: $('online').checked, agent: $('acts').checked, images: att.filter(a => a.url).map(a => a.url), files: att.filter(a => a.text !== undefined).map(a => ({name: a.name, text: a.text}))})
+    const r = await api('/vs/send', {chat: cur, model: picked, text, reflect: $('reflect').value, length: $('length').value, voice: !!talking, online: $('online').checked, agent: $('acts').checked, images: att.filter(a => a.url).map(a => a.url), files: att.filter(a => a.text !== undefined).map(a => ({name: a.name, text: a.text}))})
     $('t').value = ''; att = []; drawAtt(); grow()
     hush()
     if (r.chat !== cur) open(r.chat)
@@ -363,7 +465,8 @@ async function send() {
 // Un ancien « Réfléchir » enfoncé vaut « Toujours réfléchir ».
 $('reflect').value = localStorage.reflect || (localStorage.think === '1' ? 'always' : 'auto')
 $('reflect').onchange = e => { localStorage.reflect = e.target.value }
-$('length').value = localStorage.length_ || ''
+const lengths = v => ['short', 'long'].includes(v) ? v : '' // « Normal » d'office, aussi pour les anciennes conversations
+$('length').value = lengths(localStorage.length_)
 $('length').onchange = e => { localStorage.length_ = e.target.value }
 
 // Options : cochées au départ. Le modèle juge seul s'il doit chercher ou agir.
@@ -490,8 +593,9 @@ const feet = () => views.forEach(foot)
 
 function hush() {
   const r = reading
-  if (!r) return
-  reading = null; r.abort.abort(); r.nodes.forEach(n => n.stop()); globalThis.speechSynthesis?.cancel(); feet()
+  if (r) { reading = null; r.abort.abort(); r.nodes.forEach(n => n.stop()); globalThis.speechSynthesis?.cancel(); feet() }
+  if (sound?.state === 'suspended') sound.resume() // la voix était en pause pendant qu'on parlait
+  globalThis.speechSynthesis?.resume()
 }
 
 // pieces ne rend, tant que le texte grandit, que les phrases terminées.
@@ -500,7 +604,8 @@ function pieces(text, done) {
   for (const b of split(text)) {
     if (/^\s*(```|~~~)/.test(b)) { out.push(''); continue }
     let buf = ''
-    for (const s of b.split(/(?<=[.!?…][»")*\]]*)\s+(?=\S)|\n(?=\s*(?:[-*+]|\d+[.)])\s)/)) { buf += (buf && ' ') + s; if (buf.length > 40) { out.push(buf); buf = '' } }
+    // Le « 4. » d'une liste ne finit pas une phrase, et chaque élément garde sa ligne.
+    for (const s of b.split(/(?<=[.!?…][»")*\]]*)(?<!^\s*\d+[.)])\s+(?=\S)|\n(?=\s*(?:[-*+]|\d+[.)])\s)/m)) { buf += (buf && (/^\s*(?:[-*+]|\d+[.)])\s/.test(s) ? '\n' : ' ')) + s; if (buf.length > 40) { out.push(buf); buf = '' } }
     if (buf) out.push(buf)
   }
   if (!done) out.pop()
@@ -523,6 +628,7 @@ async function read(i, sample) {
     while (mine()) {
       const m = sample ? {content: sample} : chat && cur === r.chat ? chat.messages[i] : null, busy = !m || working.includes(m.status)
       const p = m ? pieces(m.content || '', !busy) : []
+      if (talking && !sample) script(p)
       if (k >= p.length) { if (!busy) break; await sleep(120); continue }
       if (at - ctx.currentTime > 15) { await sleep(200); continue } // assez d'avance : le processeur sert d'abord à répondre
       const t = p[k++]
@@ -532,7 +638,7 @@ async function read(i, sample) {
         while (mine() && at > ctx.currentTime) await sleep(50)
         if (!mine()) return
         const u = new SpeechSynthesisUtterance(block(t).textContent.replace(/\s?\[\d{1,2}(, ?\d{1,2})*\]/g, '')); u.voice = v; u.lang = v.lang
-        r.simulated = true; if (talking) { caption(u.text); said(speaking, true) } // le volume de cette voix ne se mesure pas
+        r.simulated = true; if (talking) { spotlight(k - 1); said(speaking, true) } // le volume de cette voix ne se mesure pas
         await new Promise(ok => { u.onend = u.onerror = ok; speechSynthesis.speak(u) })
         r.simulated = false
         continue
@@ -543,7 +649,7 @@ async function read(i, sample) {
       const b = await ctx.decodeAudioData(await res.arrayBuffer())
       if (!mine()) return
       const n = ctx.createBufferSource(); n.buffer = b; n.connect(loud())
-      at = Math.max(at + .12, ctx.currentTime + .03); n.start(at); r.lines.push({at, text: block(t).textContent}); r.until = at += b.duration
+      at = Math.max(at + .12, ctx.currentTime + .03); n.start(at); r.lines.push({at, k: k - 1, text: t}); r.until = at += b.duration
       r.nodes.push(n); n.onended = () => { r.nodes = r.nodes.filter(x => x !== n) }
     }
     while (mine() && at > ctx.currentTime) await sleep(50)
@@ -567,13 +673,13 @@ globalThis.speechSynthesis?.addEventListener?.('voiceschanged', drawVoices)
 
 let talking = null
 const said = (t, cut) => { if ($('said').textContent !== t) $('said').textContent = t; if ($('cut').hidden === !!cut) $('cut').hidden = !cut }
-const listening = 'Je vous écoute', speaking = 'Je réponds'
+const listening = 'Je vous écoute', speaking = 'Je réponds', writing = 'Je transcris'
 const doing = {loading: 'Je charge le modèle', searching: 'Je cherche sur Internet', running: 'J\'exécute la commande'}
 
 function endTalk() {
   const k = talking
   if (!k) return
-  talking = null; k.abort.abort(); k.stream?.getTracks().forEach(t => t.stop()); hush(); said(''); $('talk').setAttribute('aria-pressed', false); closeVoice()
+  talking = null; k.abort.abort(); k.stream?.getTracks().forEach(t => t.stop()); k.ctx?.close(); hush(); said(''); $('talk').setAttribute('aria-pressed', false); closeVoice()
 }
 
 $('talk').onclick = async () => {
@@ -588,34 +694,29 @@ $('talk').onclick = async () => {
   try {
     try { k.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}}) } catch { throw new Error(noMic()) }
     if (talking !== k) { k.stream.getTracks().forEach(t => t.stop()); return }
+    let turn = null // la réponse en cours : le micro reste ouvert pour qu'on puisse la couper
     while (talking === k) {
-      if (last && working.includes(last.m.status)) { said('Une réponse est en cours', true); await sleep(200); continue }
-      said(listening)
-      const h = await hear(k)
+      if (!turn && last && working.includes(last.m.status)) { said('Une réponse est en cours', true); await sleep(200); continue }
+      if (!turn) said(listening)
+      const h = await hear(k, turn)
       if (talking !== k) return
-      if (!h) { note('Plus aucune parole depuis deux minutes : le micro est coupé.'); break }
-      said('Je transcris')
+      if (!h) { note(turn?.failed || 'Plus aucune parole depuis deux minutes : le micro est coupé.'); break }
+      said(writing)
       const text = await transcribe(h.blob, k.abort.signal, h.from, k)
       if (talking !== k) return
-      if (!/[\p{L}\p{N}]/u.test(text.replace(/\[[^\]]*\]|\([^)]*\)|\*[^*]*\*/g, ''))) continue // « [Musique] », « (rires) » : whisper décrit un bruit
-      $('heard').textContent = text; caption('')
+      if (!isSpeech(text) || turn?.held && !turn.cut && (isEcho(text, turn) || turn.brief && !halts.test(text))) { letGo(turn, true); if (!turn || turn.over) said(listening); continue }
+      if (turn) {
+        cutOff(turn); await turn.done
+        while (talking === k && last && working.includes(last.m.status)) await sleep(50) // le moteur finit de s'arrêter
+        if (talking !== k) return
+        drawStatus()
+        if (halts.test(text)) { $('heard').textContent = text; turn = null; continue } // « stop » n'est pas une question
+      }
+      $('heard').textContent = text; script([])
       $('t').value = ($('t').value.trim() + ' ' + text).trim(); grow()
       const i = await send()
       if (i === undefined) break // la raison est déjà affichée
-      said('Je réfléchis', true)
-      const id = cur
-      for (;;) {
-        await read(i)
-        if (cur !== id || talking !== k) return
-        const m = chat?.messages[i]
-        if (m?.status !== 'waiting') break
-        const yes = await consent(k, m.steps.at(-1))
-        if (talking !== k) return
-        said('Je réfléchis', true)
-        await api(`/vs/chats/${id}/${yes ? 'approve' : 'refuse'}`, {})
-        while (talking === k && chat?.messages[i]?.status === 'waiting') await sleep(50)
-      }
-      if (chat?.messages[i]?.status === 'error') { note(chat.messages[i].error); break }
+      turn = answerAloud(k, i)
     }
   } catch (e) { if (e.name !== 'AbortError') note(e.message) } finally { if (talking === k) endTalk() }
 }
@@ -624,34 +725,6 @@ const cut = () => { hush(); if (last && working.includes(last.m.status)) api(`/v
 $('cut').onclick = cut
 $('end').onclick = endTalk
 addEventListener('keydown', e => { if (e.key === 'Escape' && talking && !editing) { if ($('cut').hidden) endTalk(); else cut() } })
-
-// hear enregistre jusqu'à 1,2 s de silence après la parole ; le seuil suit le bruit de la pièce.
-async function hear(k) {
-  const src = sound.createMediaStreamSource(k.stream), an = sound.createAnalyser(), data = new Float32Array(an.fftSize = 2048)
-  k.mic = an
-  src.connect(an); k.stream.getTracks().forEach(t => { t.enabled = true })
-  let floor = .01, heard = 0, quiet = 0, from = 0, parts, mr, began
-  const start = () => { parts = []; const p = parts; mr = new MediaRecorder(k.stream); mr.ondataavailable = e => p.push(e.data); mr.start(); began = performance.now() }
-  const finish = () => new Promise(ok => { mr.onstop = ok; mr.stop() })
-  const t0 = performance.now()
-  let prev = t0
-  start()
-  try {
-    for (;;) {
-      await sleep(40)
-      if (talking !== k) { await finish(); return null }
-      const now = performance.now(), dt = now - prev; prev = now
-      an.getFloatTimeDomainData(data)
-      const v = Math.sqrt(data.reduce((s, x) => s + x * x, 0) / data.length), loud = v > Math.max(.008, floor * 3)
-      if (!loud) floor += (v - floor) * .05
-      if (loud) { if (!heard) from = (now - began) / 1000 - .5; heard += dt; quiet = 0 } else quiet += dt
-      if (heard < 200 && quiet > 600) heard = 0 // un choc, une porte
-      if (heard && quiet > 1200) { await finish(); return {blob: new Blob(parts, {type: mr.mimeType}), from: Math.max(0, from)} }
-      if (!heard && now - t0 > 12e4) { await finish(); return null }
-      if (!heard && now - began > 2e4) { await finish(); start() }
-    }
-  } finally { src.disconnect(); k.mic = null; k.stream.getTracks().forEach(t => { t.enabled = false }) }
-}
 
 // Glisser-déposer : fichiers et dossiers
 
@@ -707,6 +780,12 @@ async function follow(path, said) {
 }
 
 $('odir').onclick = () => api('/vs/folder', {}).catch(e => { $('lmsg').className = 'err'; $('lmsg').textContent = e.message })
+$('journal').onclick = () => api('/vs/journal', {}).then(() => { $('selfmsg').textContent = '' }, e => { $('selfmsg').textContent = e.message })
+$('quit').onclick = e => {
+  const b = e.currentTarget
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Confirmer : tout arrêter'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Quitter Hub-IA' }, 5000); return }
+  api('/vs/quit', {}).catch(x => { $('selfmsg').textContent = x.message })
+}
 const look = all => api('/vs/search' + (all ? '?all=1' : ''), {}).catch(e => { $('lookmsg').textContent = e.message })
 $('look').onclick = () => { api('/vs/rescan', {}).catch(() => {}); look() }
 $('back').onclick = () => look(1)
@@ -721,6 +800,7 @@ function drawSearch() {
 }
 
 function drawUpdate() {
+  $('self').hidden = !state.journal
   const u = live.update || {}, box = $('upd'), busy = ['checking', 'downloading', 'ready'].includes(u.status)
   $('up-badge').hidden = u.status !== 'available'
   const is = JSON.stringify(u) + state.version
@@ -769,11 +849,11 @@ function drawPick() {
   const list = usable(), key = list.map(m => m.id + m.traits).join() + picked
   if (key === pickKey) return
   pickKey = key
-  if (!list.some(m => m.id === picked)) picked = list[0]?.id || ''
+  picked = list.some(m => m.id === wanted) ? wanted : list.some(m => m.id === picked) ? picked : list[0]?.id || ''
   $('model').replaceChildren(...(list.length ? list : [{id: '', none: 1}]).map(m => { const o = el('option', '', m.none ? 'Aucun modèle' : m.id + (m.traits?.length ? ` (${m.traits.join(', ')})` : '')); o.value = m.id; o.selected = m.id === picked; return o }))
   if (!chat && !cur) drawChat()
 }
-const pick = id => { picked = localStorage.model = id; pickKey = null; drawPick() }
+const pick = id => { picked = wanted = localStorage.model = id; pickKey = null; drawPick(); drawRun() }
 $('model').onchange = e => pick(e.target.value)
 
 function speed(d) { return d.measured ? num(d.measured) + ' tok/s mesurés' : d.high ? `estimation ${num(d.low)} à ${num(d.high)} tok/s` : '' }
@@ -878,6 +958,7 @@ function drawRun() {
   const r = live.running, t = live.tune, x = []
   if (r.loading) x.push(`Charge ${r.loading}, ${span(Date.now() / 1000 - +new Date(r.since) / 1000)}`)
   else if (r.model) x.push(r.model + (r.active ? ' travaille' : ' est prêt'))
+  if (r.model && picked && r.model !== picked && !r.loading) x.push(picked + ' prendra sa place au prochain message')
   if (live.pack?.status === 'running') x.push(`moteur NVIDIA ${Math.floor(live.pack.done / Math.max(1, live.pack.total) * 100)} %`)
   if (t) x.push(`essai de réglage ${t.done + 1} sur ${t.total}`)
   if (live.vram_free) x.push(((live.cards || []).length > 1 ? 'cartes ' : 'carte ') + go(live.vram_free) + ' libres')

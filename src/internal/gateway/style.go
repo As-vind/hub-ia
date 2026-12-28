@@ -23,19 +23,59 @@ const (
 		"Code et textes demandés (lettre, article, traduction) : toujours en entier, avec leurs formules d'usage."
 	short0 = "Réponds dans la langue de la question, en phrases courtes et naturelles : d'abord la réponse, puis ce qui est utile pour la comprendre ou s'en servir. " +
 		plainly + "Ne répète rien. Raccourcis les formulations, jamais le fond. " + exact
-	mid0  = "Réponds dans la langue de la question. " + plainly + exact
+	mid0  = "Réponds dans la langue de la question. Adapte la longueur au sujet : une question simple reçoit une réponse directe ; une actualité, une explication, une analyse ou une comparaison reçoit une réponse complète et structurée, où chaque point est expliqué en phrases entières. " + plainly + exact
 	long0 = "Réponds dans la langue de la question, de façon développée : le résultat d'abord, puis les explications, les exemples et les réserves utiles. " + plainly + exact
 )
 
 // tone rend la consigne de longueur choisie pour la conversation.
 func tone(length string) string {
 	switch length {
-	case "normal":
-		return mid0
+	case "short":
+		return short0
 	case "long":
 		return long0
 	}
-	return short0
+	return mid0 // y compris les conversations d'avant, dont le réglage « Court » était celui d'office
+}
+
+// Ces consignes suivent la question au lieu d'être dans le message système : un petit modèle
+// obéit mieux à ce qu'il lit en dernier, et le début de la conversation, inchangé, n'est pas relu.
+const (
+	fuller = "[Réponse développée attendue. Traite tous les points importants. Pour chacun : son nom en gras, puis deux à quatre phrases entières qui disent les faits, les dates, les lieux, le contexte et où on en est. Un nom ou un titre seul n'est pas une réponse. Mais n'invente rien pour remplir : sur un point mal connu, une phrase suffit.]"
+	aloud  = "[Ta réponse sera écoutée, pas lue : phrases entières et naturelles qui s'enchaînent, sans liste, sans titre, sans tableau et sans gras. Une question simple reçoit une ou deux phrases.]"
+	told   = "[Ta réponse sera écoutée, pas lue : phrases entières et naturelles qui s'enchaînent, sans liste, sans titre, sans tableau et sans gras. Traite tous les points importants, du plus important au moins important, avec pour chacun deux ou trois phrases qui disent les faits, les dates, le contexte et où on en est. Citer un nom ne suffit pas. Mais n'invente rien pour remplir : sur un point mal connu, une phrase suffit.]"
+)
+
+var (
+	// Comparés à la question sans accent ni majuscule.
+	deep  = regexp.MustCompile(`\b(?:actualites?|actus?|infos?|informations?|nouvelles|guerres?|conflits?|situation|evenements?|expli(?:qu|ca)\w*|analys\w*|compar\w*|develop\w*|detail\w*|presente\w*|decri\w*|pourquoi|comment|differences?|avantages?|inconvenients?|histoire d\w*|causes?|consequences?|parle[- ]?(?:moi|nous)|parlez[- ]moi|conseils?|fonctionne\w*|que se passe|qui se passe\w*|news|explain|describe|why|how|overview|tell me about)\b`)
+	brief = regexp.MustCompile(`\b(?:bref|brieve\w*|en (?:une?|deux|trois|quelques) (?:phrases?|mots?|lignes?)|rapidement|courte?s?|resum\w*|oui ou non|briefly|short|in one sentence)\b`)
+	// made : un texte ou du code à produire, qui a déjà sa forme et sa longueur.
+	made = regexp.MustCompile(`^\W*(?:(?:peux-tu|pouvez-vous|tu peux|can you)\s+(?:m')?)?(?:ecri\w*|redige\w*|tradui\w*|corrig\w*|reformul\w*|reecri\w*|code\w*|programm\w*|write|translate|fix|rewrite)\b`)
+	talk = regexp.MustCompile(`\b(?:comment (?:ca va|vas|allez|va[- ]t|tu vas|vous allez|tu t'app\w*|t'app\w*)|how are you)\b|^\W*(?:bonjour|bonsoir|salut|coucou|merci|hello|hi|thanks)\b[^?]{0,20}$`)
+)
+
+// develops dit si la question mérite une réponse développée. Le choix « Court » l'emporte.
+func develops(q *chat.Message) bool {
+	t := plain.Replace(strings.ToLower(strings.ReplaceAll(q.Content, "’", "'")))
+	if q.Length == "short" || brief.MatchString(t) || made.MatchString(t) || talk.MatchString(t) {
+		return false
+	}
+	return q.Length == "long" || deep.MatchString(t)
+}
+
+// wish est la consigne qui suit la question ; vide, le message système suffit. Elle ne dépend
+// que de la question : au tour suivant, elle est identique et le moteur ne relit rien.
+func wish(q *chat.Message) string {
+	switch more := develops(q); {
+	case more && q.Voice:
+		return "\n\n" + told
+	case more:
+		return "\n\n" + fuller
+	case q.Voice:
+		return "\n\n" + aloud
+	}
+	return ""
 }
 
 var (

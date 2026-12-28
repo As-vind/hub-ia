@@ -43,8 +43,8 @@
         <select id="reflect" aria-label="Réflexion avant de répondre" title="Automatique : le modèle ne réfléchit longuement que si la question paraît difficile">
           <option value="auto">Réflexion auto</option><option value="always">Toujours réfléchir</option><option value="never">Sans réflexion</option>
         </select>
-        <select id="length" aria-label="Longueur des réponses" title="Court : phrases directes, tous les détails importants. Réglage propre à chaque conversation.">
-          <option value="">Court</option><option value="normal">Normal</option><option value="long">Détaillé</option>
+        <select id="length" aria-label="Longueur des réponses" title="Normal : direct pour une question simple, développé pour une actualité ou une explication. Réglage propre à chaque conversation.">
+          <option value="short">Court</option><option value="" selected>Normal</option><option value="long">Détaillé</option>
         </select>
         <button type="button" id="opts" aria-expanded="false" aria-controls="options">Options</button>
         <div id="options" role="group" aria-label="Options" hidden>
@@ -76,7 +76,7 @@
       <p id="lmsg" role="status"></p>
     </div>
   </section>
-  <section id="v-pc" hidden><div class="page"><h2>Mon PC</h2><div id="upd"></div><div id="pack" hidden></div><div id="pc"></div><h2>Ce qui occupe la mémoire</h2><p class="mut">Plus il reste de RAM libre, plus un gros modèle va vite. Fermer un navigateur ou un jeu rend souvent plusieurs Go.</p><div id="apps"></div><button type="button" id="apps-go">Regarder</button><h2>Lecture à voix haute</h2><p id="vwhy" class="mut"></p><div class="row"><select id="voices" aria-label="Voix"></select><button type="button" id="try">Essayer</button></div><label class="check"><input type="checkbox" id="auto"> Lire chaque réponse à voix haute pendant qu'elle s'écrit</label><h2>Mes préférences</h2><p class="mut">Quelques lignes que chaque modèle lira dans vos conversations. Exemple : « Tutoie-moi. Je débute en Python. » Elles restent sur ce PC.</p><form id="pf"><textarea id="pt" rows="3" maxlength="800" aria-label="Mes préférences"></textarea><button>Enregistrer</button></form><p id="pmsg" role="status"></p><h2>Jeton Hugging Face</h2><p class="mut">Utile seulement pour les modèles dont il faut accepter la licence. Il reste sur ce PC.</p><form id="tk" class="row"><input id="tv" type="password" autocomplete="off" aria-label="Jeton" placeholder="hf_..."><button>Enregistrer</button></form><p id="tmsg" role="status"></p></div></section>
+  <section id="v-pc" hidden><div class="page"><h2>Mon PC</h2><div id="upd"></div><div id="self" hidden><p class="mut">Hub-IA continue quand cette page est fermée. Son icône, près de l'horloge de Windows (parfois derrière la petite flèche), le rouvre ou le quitte.</p><div class="act"><button type="button" id="journal">Voir le journal</button><button type="button" id="quit">Quitter Hub-IA</button></div><p id="selfmsg" class="err" role="status"></p></div><div id="pack" hidden></div><div id="pc"></div><h2>Ce qui occupe la mémoire</h2><p class="mut">Plus il reste de RAM libre, plus un gros modèle va vite. Fermer un navigateur ou un jeu rend souvent plusieurs Go.</p><div id="apps"></div><button type="button" id="apps-go">Regarder</button><h2>Lecture à voix haute</h2><p id="vwhy" class="mut"></p><div class="row"><select id="voices" aria-label="Voix"></select><button type="button" id="try">Essayer</button></div><label class="check"><input type="checkbox" id="auto"> Lire chaque réponse à voix haute pendant qu'elle s'écrit</label><h2>Mes préférences</h2><p class="mut">Quelques lignes que chaque modèle lira dans vos conversations. Exemple : « Tutoie-moi. Je débute en Python. » Elles restent sur ce PC.</p><form id="pf"><textarea id="pt" rows="3" maxlength="800" aria-label="Mes préférences"></textarea><button>Enregistrer</button></form><p id="pmsg" role="status"></p><h2>Jeton Hugging Face</h2><p class="mut">Utile seulement pour les modèles dont il faut accepter la licence. Il reste sur ce PC.</p><form id="tk" class="row"><input id="tv" type="password" autocomplete="off" aria-label="Jeton" placeholder="hf_..."><button>Enregistrer</button></form><p id="tmsg" role="status"></p></div></section>
 </main>
 <section id="v-agent" hidden><div class="page">
   <h2>Agent</h2>
@@ -107,6 +107,7 @@
   <p><button type="button" id="sclear" class="quiet">Tout effacer</button></p>
   <p id="smsg" role="status"></p>
 </div></section>
+<div id="closed" role="alert" hidden><b>Hub-IA est fermé.</b> <span id="reopen"></span></div>
 <div id="drop" hidden><div>Déposez ici : photo, son, texte ou modèle</div></div>
 <section id="voice" role="dialog" aria-modal="true" aria-label="Conversation à voix haute" hidden>
   <canvas id="orb" aria-hidden="true"></canvas>

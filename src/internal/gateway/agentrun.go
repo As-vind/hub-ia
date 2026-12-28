@@ -10,6 +10,7 @@ import (
 
 	"hub-ia/internal/agent"
 	"hub-ia/internal/chat"
+	"hub-ia/internal/engine"
 )
 
 const agentMax = 24 // garde-fou : un modèle qui tourne en rond s'arrête ici
@@ -97,6 +98,7 @@ func (s *Server) agentLoop(ctx context.Context, id, model string, msgs []map[str
 		})
 		run := &call{s: s, name: model, body: map[string]any{"messages": msgs, "tools": tools,
 			"chat_template_kwargs": map[string]any{"enable_thinking": false}}}
+		run.loaded = func(p *engine.Proc) { s.served(id, model, p) }
 		res, err := run.run(ctx, func(d delta) {
 			if d.content != "" {
 				up(func(m *chat.Message) { m.Status, m.Content = chat.Writing, m.Content+d.content })

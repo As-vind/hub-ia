@@ -1,4 +1,4 @@
-# Hub-IA 2.3
+# Hub-IA 2.4
 
 Un dossier de modèles, un port, le bon moteur. Hub-IA examine le PC (carte graphique,
 RAM, processeur, SSD), lit l'en-tête de chaque modèle et choisit seul où le mettre et avec
@@ -15,12 +15,24 @@ Sans installer :
 1. Décompresser le zip dans un dossier à vous, par exemple `C:\Hub-IA` (pas « Program Files »,
    où Windows interdit d'ajouter des fichiers). llama.cpp, colibrì et Python sont dedans.
 2. Lancer `hub-ia.exe`. Ollama peut rester ouvert : il garde le port 11434, Hub-IA prend le 8888.
-3. Ouvrir http://127.0.0.1:8888/, puis « Modèles », « Adaptés à mon PC ».
+3. La page s'ouvre toute seule (http://127.0.0.1:8888/) : « Modèles », puis « Adaptés à mon PC ».
 
 Avec une carte NVIDIA, Hub-IA télécharge une seule fois son moteur CUDA (750 à 900 Mo, sur la
 page officielle de llama.cpp et de colibrì, contrôlé par empreinte). L'avancement s'affiche dans
 « Mon PC » ; une coupure est reprise. En attendant, et pour toujours avec une carte AMD ou Intel,
 la carte passe par Vulkan, déjà dans le zip.
+
+### Ouvrir, quitter, lire le journal
+
+Hub-IA tourne sans fenêtre. Son icône est près de l'horloge de Windows, parfois derrière la petite flèche :
+
+- un clic ouvre la page ; un clic droit propose aussi « Voir le journal » et « Quitter Hub-IA » ;
+- fermer la page ou le navigateur n'arrête rien : une réponse ou un téléchargement en cours continue ;
+- « Quitter Hub-IA », ici ou dans « Mon PC », arrête aussi les moteurs et rend la mémoire ;
+- pour le rouvrir : menu Démarrer, « Hub-IA ». S'il tourne déjà, la page s'ouvre, sans en lancer un second.
+
+Le journal est dans `hub-ia\data\journal.txt`, dans votre dossier personnel. Au démarrage, au-delà de 5 Mo,
+l'ancien devient `journal-avant.txt`. Dans un terminal, `hub-ia.exe scan` et `hub-ia.exe stop` marchent toujours.
 
 ## Démarrer sous Linux
 
@@ -66,7 +78,7 @@ exacte. Au premier lancement, Windows demande s'il faut autoriser Hub-IA sur le 
 réseaux privés. Sans cela, seul ce PC voit la page.
 
 - Il n'y a **pas de mot de passe** : chaque appareil du réseau peut discuter et lire les conversations.
-- Agir sur le PC, régler l'agent, effacer un modèle, vider le Savoir et mettre à jour ne se font que sur le PC lui-même.
+- Agir sur le PC, régler l'agent, effacer un modèle ou une conversation, vider le Savoir et mettre à jour ne se font que sur le PC lui-même.
 - Le micro (dictée et conversation) ne marche que sur le PC : les navigateurs l'interdisent aux adresses `http` d'un autre appareil.
 - Une demande venue d'Internet est refusée.
 - `"listen": "127.0.0.1:8888"`, dans `hub-ia.json`, réserve la page à ce PC.
@@ -142,7 +154,7 @@ Le 27B entièrement en RAM fait 1,04 tok/s sur cette machine : le processeur est
 
 ## Réponses courtes, sans perte
 
-Sous la zone de texte : « Court » (par défaut), « Normal » ou « Détaillé », propre à chaque conversation. « Court » raccourcit les formulations et garde faits, chiffres, conditions et avertissements. Les trois réglages évitent politesses, compliments et relances. Il n'y a aucune limite de tokens, donc aucune réponse coupée. Le code et les textes demandés sont donnés en entier.
+Sous la zone de texte : « Court », « Normal » (par défaut) ou « Détaillé », propre à chaque conversation. « Normal » répond directement à une question simple et développe une actualité, une explication ou une analyse. « Court » raccourcit les formulations et garde faits, chiffres, conditions et avertissements. Dans la conversation à voix haute, le modèle répond en phrases entières, sans liste ni tableau. Les trois réglages évitent politesses, compliments et relances. Il n'y a aucune limite de tokens, donc aucune réponse coupée. Le modèle peut être changé au milieu d'une conversation : il lit l'historique et répond dès le message suivant. Son nom, constaté sur le moteur, est écrit au-dessus de chaque réponse et dans le journal du serveur. Le code et les textes demandés sont donnés en entier.
 
 - « Réflexion auto » : le modèle ne réfléchit longuement que si la question paraît difficile et s'il est assez rapide.
 - Long fichier texte : lecture des passages utiles à la question, avec la part lue affichée et un bouton « Tout lire ». Une question suivante sur une autre partie du fichier va la chercher. Un résumé, une traduction ou une correction lit toujours tout.
@@ -232,6 +244,8 @@ Avec le zip, ce dossier est dans celui du programme : pensez-y avant de supprime
 
 - Conversations séparées, gardées sur le PC. L'étoile met les favorites en haut de la liste. Une réponse continue si la page est fermée ;
   seul « Arrêter » l'interrompt. Un autre modèle demandé entre-temps attend son tour.
+- « … », à droite d'une conversation : la renommer, l'archiver ou la supprimer. Les archives se déplient en bas de la liste ;
+  écrire dans une conversation archivée la remet dans la liste. Supprimer demande confirmation et ne se fait que sur le PC lui-même.
 - « Réfléchir » laisse le modèle raisonner avant de répondre : plus lent, plus sûr pour un
   calcul ou une analyse difficile.
 - À côté de chaque modèle, à quoi il est bon : « voit les photos », « fait pour programmer », « sait réfléchir », et sa vitesse sur
@@ -240,7 +254,9 @@ Avec le zip, ce dossier est dans celui du programme : pensez-y avant de supprime
 - « Écouter » lit une réponse en français, phrase par phrase, même pendant qu'elle s'écrit.
 - Le micro écrit ce que vous dictez. L'onde ouvre une conversation à voix haute, en plein écran, avec
   l'auréole de Jarvis 2 : Hub-IA écoute, transcrit après 1,2 s de silence, lit la réponse, puis écoute
-  de nouveau. « Interrompre » ou Échap redonne la parole, « Terminer » ferme. Si Hub-IA veut agir sur
+  de nouveau. Parlez pendant qu'il réfléchit ou qu'il répond : il se tait, abandonne la réponse et écoute
+  la nouvelle consigne ; « stop » ou « attends » l'arrête seulement. « Interrompre » ou Échap font de même,
+  « Terminer » ferme. La réponse s'affiche en entier, la phrase lue en blanc. Si Hub-IA veut agir sur
   le PC, l'accord se donne d'un clic, jamais à la voix. L'auréole demande WebGL 2 ; sans elle, la
   conversation marche quand même.
 - Recherche automatique sur Internet quand la question le demande, avec les sources (voir plus bas).
@@ -360,12 +376,15 @@ modèle déjà chargé compte comme libre, puisqu'il s'arrête avant le suivant.
 - Un seul grand modèle en mémoire à la fois ; voix et embeddings (moins de 3 Go) à côté.
 - Fermer le capot du PC suspend le calcul ; la mise en veille automatique est bloquée.
 - Modèles qui créent des images, des vidéos ou de la musique : non pris en charge.
-- La conversation à voix haute ne coupe pas la lecture quand vous parlez par-dessus : utiliser « Interrompre ».
+- Couper Hub-IA à la voix : une télévision ou une autre personne peut aussi l'interrompre. Il retire sa propre voix
+  du micro, mais avec des haut-parleurs très forts il faut parler plus fort que lui, mettre un casque ou cliquer sur
+  « Interrompre ». Quand la lecture passe par une voix de Windows, seul le bouton la coupe.
 - Les vitesses affichées sont des estimations tant qu'aucune mesure n'a été faite.
 
 ## Construire et tester
 
-    go build ./cmd/hub-ia
+    go build ./cmd/hub-ia        # sous Windows, garde une console, avec le journal dedans
+    go build -ldflags "-H windowsgui" ./cmd/hub-ia        # la version publiée, sans console
     go test ./...
 
 ## Faire tourner plus gros sur un PC modeste
