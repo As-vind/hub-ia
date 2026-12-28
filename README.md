@@ -22,6 +22,20 @@ page officielle de llama.cpp et de colibrì, contrôlé par empreinte). L'avance
 « Mon PC » ; une coupure est reprise. En attendant, et pour toujours avec une carte AMD ou Intel,
 la carte passe par Vulkan, déjà dans le zip.
 
+## Démarrer sous Linux
+
+Sur un PC ou un serveur x64 récent (Ubuntu 22.04, Debian 12 ou plus) :
+
+```
+tar xzf hub-ia-linux-x64.tar.gz
+./hub-ia-linux/install.sh
+```
+
+Sans droits administrateur, Hub-IA s'installe dans `~/.local/share/hub-ia`, démarre et se relance avec la session
+(service systemd de l'utilisateur). Les modèles vont dans `~/hub-ia/models`. Pour qu'il reste allumé sans session
+ouverte : `sudo loginctl enable-linger $USER`. `./hub-ia-linux/install.sh --retirer` l'enlève et garde modèles et
+conversations. llama.cpp (processeur et Vulkan) et la voix de lecture sont compris ; colibrì, CUDA et la dictée, non.
+
 ### Mettre à jour
 
 Une fois par jour, Hub-IA demande à GitHub s'il existe une version plus récente ; rien d'autre n'est
