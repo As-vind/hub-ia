@@ -41,7 +41,7 @@ type Settings struct {
 	Folder  string   `json:"folder"`
 	Zones   []Zone   `json:"zones"`
 	Servers []Server `json:"servers"`
-	Auto    bool     `json:"auto,omitempty"` // exécuter sans demander un clic à chaque commande
+	Auto    bool     `json:"auto,omitempty"` // exécuter sans demander un clic à chaque action ; une commande risquée le demande toujours
 }
 
 type Agent struct {
@@ -239,6 +239,7 @@ var (
 	masked = regexp.MustCompile(`(?i)(?:\s-e(?:nc|ncodedcommand|c)?\s+[a-z0-9+/=]{16,}|frombase64string|base64\s+(?:-d|--decode))`)
 	wipes  = regexp.MustCompile(`(?i)(?:\brm\s+-\w*[rf]|remove-item|\bdel\s|\brmdir\b|\brd\s|\berase\s|\bformat(?:-volume)?\b|clear-disk|diskpart|\bmkfs|\bdd\s+.*of=|\bshutdown\b|\breboot\b|stop-computer|restart-computer|\breg\s+delete|remove-itemproperty|bcdedit|cipher\s+/w|vssadmin|drop\s+(?:table|database)|truncate\s)`)
 	alters = regexp.MustCompile(`(?i)(?:set-executionpolicy|new-netfirewallrule|set-netfirewall|netsh\s|\biptables\b|\bufw\b|\bnft\b|net\s+(?:user|localgroup)|new-localuser|\buseradd\b|\bpasswd\b|\bchmod\b|\bchown\b|\bicacls\b|\btakeown\b|set-mppreference|\bsudo\b|\brunas\b|schtasks|register-scheduledtask|\bcrontab\b|invoke-expression|\biex\b|\|\s*(?:ba|z)?sh\b)`)
+	adds   = regexp.MustCompile(`(?i)(?:\b(?:winget|choco|scoop|pip3?|pipx|npm|pnpm|yarn|apt|apt-get|dnf|yum|brew|snap|cargo|gem)(?:\.exe)?\s+(?:-\S+\s+)*(?:install|add|upgrade|update|uninstall|remove|purge)\b|\bmsiexec\b|\binstall-(?:module|package|script|windowsfeature)\b|add-appxpackage|dism\s|\bdpkg\s+-i)`)
 	leaves = regexp.MustCompile(`(?i)(?:invoke-webrequest|invoke-restmethod|\biwr\b|\birm\b|\bcurl\b|\bwget\b|start-bitstransfer|\bscp\b|\bsftp\b|\bftp\b|send-mailmessage|git\s+push|webclient)`)
 )
 
@@ -284,6 +285,9 @@ func (s Settings) review(cmd string) (warnings []string, err error) {
 	}
 	if alters.MatchString(cmd) {
 		warnings = append(warnings, "change des droits, des réglages du système, ou lance du code reçu")
+	}
+	if adds.MatchString(cmd) {
+		warnings = append(warnings, "installe ou retire un programme")
 	}
 	return warnings, nil
 }

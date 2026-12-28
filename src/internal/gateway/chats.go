@@ -66,7 +66,7 @@ type sendRequest struct {
 	Reflect string      `json:"reflect"`
 	Length  string      `json:"length"`
 	Online  bool        `json:"online"` // le modèle peut chercher sur Internet s'il en a besoin
-	Agent   bool        `json:"agent"`  // mode agent : le modèle peut lancer des actions
+	Agent   bool        `json:"agent"`  // le modèle peut agir sur ce PC si la question le demande
 }
 
 func (s *Server) send(w http.ResponseWriter, r *http.Request) {
@@ -222,8 +222,8 @@ func (s *Server) chatAction(w http.ResponseWriter, r *http.Request) {
 
 // answer produit une réponse en tâche de fond. Rien ici ne limite sa durée.
 func (s *Server) answer(ctx context.Context, id, model string, resume bool) {
-	if q := agentAsked(s.Chats, id); q && s.Agent != nil {
-		s.agentAnswer(ctx, id, model, resume)
+	if resume && s.Agent != nil && acted(s.Chats, id) {
+		s.agentAnswer(ctx, id, model, true)
 		return
 	}
 	up := func(f func(*chat.Message)) { s.Chats.Update(id, f) }
@@ -268,11 +268,17 @@ func (s *Server) answer(ctx context.Context, id, model string, resume bool) {
 		up(func(m *chat.Message) { m.Status, m.Progress = chat.Reading, 0 })
 	}
 	reading := func(p float64) { up(func(m *chat.Message) { m.Progress = p }) }
-	if !resume {
-		s.research(ctx, id, model, func(c *call) (*result, error) {
-			c.loaded, c.progress = started, reading
-			return c.run(ctx, func(delta) {})
-		}, up)
+	if !resume && s.research(ctx, id, model, func(c *call) (*result, error) {
+		c.loaded, c.progress = started, reading
+		return c.run(ctx, func(delta) {})
+	}, up) {
+		s.agentAnswer(ctx, id, model, false)
+		select {
+		case <-loaded:
+		default:
+			close(loaded)
+		}
+		return
 	}
 
 	v := view{keep: 1 << 30, room: fileRoom, vision: vision, resume: resume}
@@ -705,6 +711,7 @@ func (s *Server) state() map[string]any {
 		json.Unmarshal(b, &o)
 		o["speeds"] = s.Reg.Speeds(m.ID)
 		o["untested"], o["levels"], o["exam"] = s.untested(m), s.levels(m), s.exam(m.ID)
+		o["traits"] = traits(m)
 		models = append(models, o)
 	}
 	return map[string]any{"version": s.Version, "models_dir": s.Reg.Dir, "models": models, "old_models_dir": s.Cfg.OldModels, "scan_pc": s.Cfg.ScanPC, "copying": s.Reg.Copying(), "ollama": lib,
@@ -719,14 +726,8 @@ func (s *Server) live() map[string]any {
 	return map[string]any{"running": st, "tune": s.tune.state(), "downloads": s.Down.List(), "ram_free": free, "vram_free": gpu, "cards": cards, "pack": s.Pack.State(), "update": s.Update.State(), "search": s.Reg.SearchState(), "compress": s.Squeeze.State(), "exam": s.exams.state()}
 }
 
-// agentAsked dit si la dernière question est en mode agent.
-func agentAsked(store *chat.Store, id string) bool {
+// acted dit si la réponse en cours a déjà commencé à agir : la poursuivre revient à l'agent.
+func acted(store *chat.Store, id string) bool {
 	c, _, err := store.Get(id)
-	if err != nil {
-		return false
-	}
-	if q := question(c.Messages); q != nil {
-		return q.Agent
-	}
-	return false
+	return err == nil && len(c.Messages) > 0 && c.Messages[len(c.Messages)-1].Agent
 }

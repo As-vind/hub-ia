@@ -3,7 +3,9 @@ package gateway
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"hub-ia/internal/agent"
@@ -27,7 +29,7 @@ Règles :
 
 // agentAnswer fait tourner le modèle avec ses outils. Chaque action passe par agent.Plan, qui
 // applique les limites du code. Une action qui change ou contacte quelque chose attend l'accord
-// de la personne, sauf si elle a choisi le mode automatique.
+// de la personne. Le mode automatique en dispense, sauf pour une commande risquée.
 func (s *Server) agentAnswer(ctx context.Context, id, model string, resume bool) {
 	up := func(f func(*chat.Message)) { s.Chats.Update(id, f) }
 	c, _, err := s.Chats.Get(id)
@@ -40,14 +42,33 @@ func (s *Server) agentAnswer(ctx context.Context, id, model string, resume bool)
 	}
 	if len(msgs) == 0 {
 		msgs = []map[string]any{{"role": "system", "content": agentSystem + s.prefsLine()}}
-		for _, m := range c.Messages {
-			if m.Role == "user" {
-				msgs = append(msgs, map[string]any{"role": "user", "content": m.Content})
-			}
-		}
+		msgs = append(msgs, agentHistory(c.Messages)...)
 	}
 	s.agentLoop(ctx, id, model, msgs, up)
 }
+
+// agentHistory rend les derniers échanges, réponses comprises : « supprime le deuxième » n'a de
+// sens qu'avec la liste donnée juste avant. La réponse en cours, encore vide, n'y est pas.
+func agentHistory(ms []chat.Message) (out []map[string]any) {
+	last := len(ms) - 1
+	for i, m := range ms {
+		if i < last-12 || i == last && m.Role == "assistant" || m.Content == "" && len(m.Files) == 0 {
+			continue
+		}
+		text := m.Content
+		if i < last-1 {
+			text = clip(text, 3000)
+		}
+		for _, f := range m.Files {
+			text += "\n\n---\n[Fichier joint : " + f.Name + "]\n" + clip(f.Text, 12000)
+		}
+		out = append(out, map[string]any{"role": m.Role, "content": text})
+	}
+	return
+}
+
+// webTool : les outils qui envoient des mots ou une adresse hors du PC.
+func webTool(name string) bool { return name == "recherche" || name == "page" }
 
 func (s *Server) prefsLine() string {
 	if p := strings.TrimSpace(s.prefs()); p != "" {
@@ -57,9 +78,13 @@ func (s *Server) prefsLine() string {
 }
 
 func (s *Server) agentLoop(ctx context.Context, id, model string, msgs []map[string]any, up func(func(*chat.Message))) {
-	tools := agentSchemas(s.Agent.Tools())
-	started := func(p any) {}
-	_ = started
+	online := false // « Internet » coupé dans Options l'est aussi pour l'agent
+	if c, _, err := s.Chats.Get(id); err == nil {
+		if q := question(c.Messages); q != nil {
+			online = q.Online && s.Cfg.WebSearch
+		}
+	}
+	tools := agentSchemas(slices.DeleteFunc(s.Agent.Tools(), func(t agent.Tool) bool { return !online && webTool(t.Name) }))
 	for step := 0; step < agentMax; step++ {
 		if ctx.Err() != nil {
 			up(func(m *chat.Message) { m.Status = chat.Stopped })
@@ -103,11 +128,14 @@ func (s *Server) agentLoop(ctx context.Context, id, model string, msgs []map[str
 			var args map[string]any
 			json.Unmarshal(tc.Function.Arguments, &args)
 			act, perr := s.Agent.Plan(tc.Function.Name, args)
+			if perr == nil && !online && webTool(tc.Function.Name) {
+				perr = errors.New("la personne a coupé Internet dans Options")
+			}
 			switch {
 			case perr != nil:
 				s.addStep(up, chat.Step{Tool: tc.Function.Name, Title: planError(tc, args), Error: perr.Error()})
 				msgs = append(msgs, toolReply(tc, "Refusé : "+perr.Error()))
-			case act.Write() && !s.Agent.Settings().Auto:
+			case act.Write() && (act.Risky || !s.Agent.Settings().Auto):
 				s.pend(id, tc, act, msgs)
 				s.addStep(up, chat.Step{Tool: act.Tool, Title: act.Title, Warnings: act.Warnings, Pending: true})
 				up(func(m *chat.Message) { m.Status = chat.Waiting })

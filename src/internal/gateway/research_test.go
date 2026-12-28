@@ -37,3 +37,40 @@ func TestPromptSources(t *testing.T) {
 		t.Errorf("%q / %q", first, last)
 	}
 }
+
+func TestOrders(t *testing.T) {
+	for q, want := range map[string]bool{
+		"Lance la commande ipconfig":                           true,
+		"Peux-tu lancer un script dans mon dossier ?":          true,
+		"scanne mon réseau":                                    true,
+		"Exécute ping 192.168.1.1":                             true,
+		"Comment lancer une commande PowerShell ?":             false,
+		"Explique ce que fait le script qui lance le serveur":  false,
+		"Lance-toi dans une histoire de pirates":               false,
+		"Raconte la vie d'un serveur de restaurant à la plage": false,
+	} {
+		if got := orders.MatchString(q); got != want {
+			t.Errorf("%q : %v", q, got)
+		}
+	}
+	for q, want := range map[string]bool{"Comment vider la corbeille de Windows ?": true, "Explique-moi comment on peut changer mon IP": true, "comment faire pour scanner un réseau": true,
+		"Vide la corbeille": false, "Comment va mon disque ?": false} {
+		if got := howto.MatchString(q); got != want {
+			t.Errorf("%q : %v", q, got)
+		}
+	}
+	for said, want := range map[string]bool{"AGIR": true, "**AGIR**": true, "NON": false, "Il faut agir vite": false, "CHERCHER: agir": false} {
+		if got := acts.MatchString(said); got != want {
+			t.Errorf("%q : %v", said, got)
+		}
+	}
+}
+
+// L'agent relit les échanges précédents, sans la réponse qu'il est en train de faire.
+func TestAgentHistory(t *testing.T) {
+	out := agentHistory([]chat.Message{{Role: "user", Content: "liste mes fichiers"}, {Role: "assistant", Content: "a.txt, b.txt"},
+		{Role: "user", Content: "lis le deuxième", Files: []chat.File{{Name: "n.txt", Text: "joint"}}}, {Role: "assistant", Content: "début"}})
+	if len(out) != 3 || out[1]["content"] != "a.txt, b.txt" || !strings.Contains(out[2]["content"].(string), "joint") {
+		t.Fatalf("%v", out)
+	}
+}

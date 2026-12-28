@@ -169,3 +169,22 @@ func TestWebToolsAreReadOnly(t *testing.T) {
 		t.Error("une recherche ne modifie rien : pas de confirmation")
 	}
 }
+
+// Une commande risquée attend toujours un accord, même en mode auto.
+func TestRisky(t *testing.T) {
+	a := mk(t)
+	for cmd, want := range map[string]bool{
+		"Get-PSDrive C": false, "dir": false, "pip list": false, "winget search vlc": false,
+		"Remove-Item notes.txt": true, "winget install vlc": true, "pip install -U requests": true, "npm -g install x": true,
+		"msiexec /i a.msi": true, "Set-ExecutionPolicy Bypass": true, "Invoke-WebRequest https://site.example/a.exe": true,
+	} {
+		act, err := a.Plan("shell", map[string]any{"cmd": cmd})
+		if err != nil {
+			t.Errorf("%s refusé à tort : %v", cmd, err)
+		} else if act.Risky != want {
+			t.Errorf("%s : risquée = %v", cmd, act.Risky)
+		} else if !act.Write() {
+			t.Errorf("%s : doit demander un accord hors mode auto", cmd)
+		}
+	}
+}
