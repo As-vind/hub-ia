@@ -65,7 +65,8 @@ type Message struct {
 	Files     []File          `json:"files,omitempty"`
 	Think     bool            `json:"think,omitempty"`      // question à laisser réfléchir avant de répondre
 	Reflect   string          `json:"reflect,omitempty"`    // "auto" : réfléchir si la question le mérite ; "always" ; sinon jamais
-	Length    string          `json:"length,omitempty"`     // "normal", "long" ; vide : réponse courte et directe
+	Length    string          `json:"length,omitempty"`     // "short", "long" ; sinon : selon la question
+	Voice     bool            `json:"voice,omitempty"`      // question posée à voix haute, réponse écoutée
 	Full      bool            `json:"full,omitempty"`       // lire les longs fichiers en entier
 	Parts     bool            `json:"parts,omitempty"`      // réponse faite sur les passages utiles d'un long fichier
 	Used      int             `json:"used,omitempty"`       // tokens occupés dans le contexte à la fin de cette réponse
@@ -82,7 +83,9 @@ type Message struct {
 	Query     string          `json:"query,omitempty"`      // mots ou adresses envoyés au service de recherche
 	Sources   []Source        `json:"sources,omitempty"`
 	WebError  string          `json:"web_error,omitempty"`
-	Model     string          `json:"model,omitempty"`
+	Model     string          `json:"model,omitempty"`  // demandé, puis celui qui répond vraiment
+	Engine    string          `json:"engine,omitempty"` // moteur qui l'a servi ; vide tant que le modèle n'est pas prêt
+	Before    string          `json:"before,omitempty"` // modèle qui a écrit le début, quand un autre poursuit
 	Status    string          `json:"status,omitempty"`
 	Error     string          `json:"error,omitempty"`
 	Slow      string          `json:"slow,omitempty"` // pourquoi ce modèle sera lent ici, su dès son chargement
@@ -239,6 +242,13 @@ func (s *Store) Begin(id, model string, q *Message, resume bool, cancel func()) 
 		c.Messages[n-1] = Message{Role: "assistant"}
 	}
 	m := &c.Messages[len(c.Messages)-1]
+	if m.Model != model {
+		m.Before = ""
+		if m.Content != "" {
+			m.Before = m.Model
+		}
+	}
+	m.Engine = ""
 	m.Model, m.Status, m.Error, m.Start, m.End, m.Progress = model, Queued, "", now, time.Time{}, 0
 	c.Model, c.Updated, c.cancel = model, now, cancel
 	c.version++

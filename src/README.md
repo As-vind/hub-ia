@@ -142,7 +142,7 @@ Le 27B entièrement en RAM fait 1,04 tok/s sur cette machine : le processeur est
 
 ## Réponses courtes, sans perte
 
-Sous la zone de texte : « Court » (par défaut), « Normal » ou « Détaillé », propre à chaque conversation. « Court » raccourcit les formulations et garde faits, chiffres, conditions et avertissements. Les trois réglages évitent politesses, compliments et relances. Il n'y a aucune limite de tokens, donc aucune réponse coupée. Le code et les textes demandés sont donnés en entier.
+Sous la zone de texte : « Court », « Normal » (par défaut) ou « Détaillé », propre à chaque conversation. « Normal » répond directement à une question simple et développe une actualité, une explication ou une analyse. « Court » raccourcit les formulations et garde faits, chiffres, conditions et avertissements. Dans la conversation à voix haute, le modèle répond en phrases entières, sans liste ni tableau. Les trois réglages évitent politesses, compliments et relances. Il n'y a aucune limite de tokens, donc aucune réponse coupée. Le modèle peut être changé au milieu d'une conversation : il lit l'historique et répond dès le message suivant. Son nom, constaté sur le moteur, est écrit au-dessus de chaque réponse et dans le journal du serveur. Le code et les textes demandés sont donnés en entier.
 
 - « Réflexion auto » : le modèle ne réfléchit longuement que si la question paraît difficile et s'il est assez rapide.
 - Long fichier texte : lecture des passages utiles à la question, avec la part lue affichée et un bouton « Tout lire ». Une question suivante sur une autre partie du fichier va la chercher. Un résumé, une traduction ou une correction lit toujours tout.

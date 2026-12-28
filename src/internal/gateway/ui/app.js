@@ -12,7 +12,7 @@ const waiting = s => s === 'waiting'
 let state = {models: [], ollama: []}, live = {running: {}, downloads: []}, chats = []
 let cur = '', view = 'chat', chat = null, source = null
 let served = '' // version du programme : après une mise à jour, la page doit suivre
-let picked = localStorage.model || ''
+let picked = localStorage.model || '', wanted = picked // choisi par la personne ; picked en diffère tant que ce modèle manque dans la liste
 
 async function api(path, body, method) {
   const opt = method ? {method} : body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}
@@ -114,7 +114,7 @@ function drawChat() {
     return
   }
   const asked = chat.messages.findLast(m => m.role === 'user')
-  if (asked) $('length').value = asked.length || ''
+  if (asked) $('length').value = lengths(asked.length)
   chat.messages.forEach((m, i) => log.append(m.role === 'user' ? question(m) : answer(m, i, i === chat.messages.length - 1)))
   log.scrollTop = log.scrollHeight; stick = true; $('down').hidden = true
   drawStatus()
@@ -129,10 +129,10 @@ function question(m) {
 }
 
 function answer(m, i, isLast) {
-  const d = el('div', 'a'), think = el('details'), tx = el('div'), steps = el('div', 'steps'), body = el('div'), src = el('div', 'src'), st = el('div', 'st')
+  const d = el('div', 'a'), who = el('div', 'who'), think = el('details'), tx = el('div'), steps = el('div', 'steps'), body = el('div'), src = el('div', 'src'), st = el('div', 'st')
   think.append(el('summary', '', 'Réflexion'), tx); think.hidden = !m.thinking; tx.textContent = m.thinking || ''
-  d.append(think, steps, body, src, st)
-  const v = {m, think, tx, steps, body, src, st, blocks: [], i, isLast}
+  d.append(who, think, steps, body, src, st)
+  const v = {m, who, think, tx, steps, body, src, st, blocks: [], i, isLast}
   views.push(v)
   render(v)
   if (isLast) last = v; else foot(v)
@@ -158,9 +158,18 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) docu
 
 function drawStatus() { if (last) foot(last) }
 
+// who écrit au-dessus de chaque réponse le modèle qui l'a vraiment faite, tel que le serveur l'a constaté.
+function who(v) {
+  const m = v.m, before = chat?.messages.slice(0, v.i).findLast(x => x.role === 'assistant' && x.model)?.model
+  const name = working.includes(m.status) && !m.engine ? m.model + ', pas encore chargé' : (m.before ? m.before + ', puis ' : '') + (m.model || '')
+  const t = before && m.model && before !== m.model ? `Changement de modèle : ${name}` : name
+  if (v.who.textContent !== t) v.who.textContent = t
+}
+
 function foot(v) {
   const m = v.m, st = v.st, r = live.running || {}, now = Date.now() / 1000, since = +new Date(m.start) / 1000
   const out = []
+  who(v)
   const act = (t, f) => out.push(btn(t, f))
   const run = a => api(`/vs/chats/${cur}/${a}`, {model: a === 'stop' ? '' : picked}).catch(e => note(e.message))
   if (working.includes(m.status)) {
@@ -176,7 +185,8 @@ function foot(v) {
     if (m.error) out.push(el('div', 'err', m.error))
     const tail = {stopped: 'Arrêté', interrupted: 'Hub-IA a été fermé pendant la réponse', full: 'Mémoire de conversation pleine', waiting: 'En attente de votre accord'}[m.status]
     if (tail) out.push(el('span', '', tail))
-    if (m.model) out.push(el('span', '', m.model + (m.tokens ? `, ${m.tokens} tokens` : '') + (m.speed ? `, ${num(m.speed)} tok/s` : '') + (m.end && m.start ? `, ${span((new Date(m.end) - new Date(m.start)) / 1000)}` : '')))
+    const facts = [m.tokens && `${m.tokens} tokens`, m.speed && `${num(m.speed)} tok/s`, m.end && m.start && span((new Date(m.end) - new Date(m.start)) / 1000)].filter(Boolean)
+    if (facts.length) out.push(el('span', '', facts.join(', ')))
     if (m.content) act(reading?.i === v.i && reading.chat === cur ? 'Arrêter la lecture' : 'Écouter', () => reading?.i === v.i ? hush() : read(v.i))
     if (m.content) act('Copier', async e => { await navigator.clipboard.writeText(m.content); e.target.textContent = 'Copié' })
     if (v.isLast) {
@@ -351,7 +361,7 @@ async function send() {
   $('send').disabled = sending = true; note('')
   const i = (chat?.messages.length || 0) + 1 // la réponse suit la question
   try {
-    const r = await api('/vs/send', {chat: cur, model: picked, text, reflect: $('reflect').value, length: $('length').value, online: $('online').checked, agent: $('acts').checked, images: att.filter(a => a.url).map(a => a.url), files: att.filter(a => a.text !== undefined).map(a => ({name: a.name, text: a.text}))})
+    const r = await api('/vs/send', {chat: cur, model: picked, text, reflect: $('reflect').value, length: $('length').value, voice: !!talking, online: $('online').checked, agent: $('acts').checked, images: att.filter(a => a.url).map(a => a.url), files: att.filter(a => a.text !== undefined).map(a => ({name: a.name, text: a.text}))})
     $('t').value = ''; att = []; drawAtt(); grow()
     hush()
     if (r.chat !== cur) open(r.chat)
@@ -363,7 +373,8 @@ async function send() {
 // Un ancien « Réfléchir » enfoncé vaut « Toujours réfléchir ».
 $('reflect').value = localStorage.reflect || (localStorage.think === '1' ? 'always' : 'auto')
 $('reflect').onchange = e => { localStorage.reflect = e.target.value }
-$('length').value = localStorage.length_ || ''
+const lengths = v => ['short', 'long'].includes(v) ? v : '' // « Normal » d'office, aussi pour les anciennes conversations
+$('length').value = lengths(localStorage.length_)
 $('length').onchange = e => { localStorage.length_ = e.target.value }
 
 // Options : cochées au départ. Le modèle juge seul s'il doit chercher ou agir.
@@ -769,11 +780,11 @@ function drawPick() {
   const list = usable(), key = list.map(m => m.id + m.traits).join() + picked
   if (key === pickKey) return
   pickKey = key
-  if (!list.some(m => m.id === picked)) picked = list[0]?.id || ''
+  picked = list.some(m => m.id === wanted) ? wanted : list.some(m => m.id === picked) ? picked : list[0]?.id || ''
   $('model').replaceChildren(...(list.length ? list : [{id: '', none: 1}]).map(m => { const o = el('option', '', m.none ? 'Aucun modèle' : m.id + (m.traits?.length ? ` (${m.traits.join(', ')})` : '')); o.value = m.id; o.selected = m.id === picked; return o }))
   if (!chat && !cur) drawChat()
 }
-const pick = id => { picked = localStorage.model = id; pickKey = null; drawPick() }
+const pick = id => { picked = wanted = localStorage.model = id; pickKey = null; drawPick(); drawRun() }
 $('model').onchange = e => pick(e.target.value)
 
 function speed(d) { return d.measured ? num(d.measured) + ' tok/s mesurés' : d.high ? `estimation ${num(d.low)} à ${num(d.high)} tok/s` : '' }
@@ -878,6 +889,7 @@ function drawRun() {
   const r = live.running, t = live.tune, x = []
   if (r.loading) x.push(`Charge ${r.loading}, ${span(Date.now() / 1000 - +new Date(r.since) / 1000)}`)
   else if (r.model) x.push(r.model + (r.active ? ' travaille' : ' est prêt'))
+  if (r.model && picked && r.model !== picked && !r.loading) x.push(picked + ' prendra sa place au prochain message')
   if (live.pack?.status === 'running') x.push(`moteur NVIDIA ${Math.floor(live.pack.done / Math.max(1, live.pack.total) * 100)} %`)
   if (t) x.push(`essai de réglage ${t.done + 1} sur ${t.total}`)
   if (live.vram_free) x.push(((live.cards || []).length > 1 ? 'cartes ' : 'carte ') + go(live.vram_free) + ' libres')

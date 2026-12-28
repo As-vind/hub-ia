@@ -19,6 +19,9 @@ func TestQueryFrom(t *testing.T) {
 		{"", "Qui est le Premier ministre français ?", "Qui est le Premier ministre français ?"},
 		{"", "Raconte la vie d'un roi", ""},
 		{"Bien sûr, voici", "Traduis « chat » en anglais", ""},
+		{"NON", "Donne-moi les actualités", "Donne-moi les actualités"},
+		{"NON", "Quelles sont les guerres en cours ?", "Quelles sont les guerres en cours ?"},
+		{"NON", "Raconte la guerre de Cent Ans", ""},
 		{"CHERCHER: les mots à chercher, compréhensibles", "Bonjour", ""},
 	} {
 		if got := queryFrom(c.said, c.question); got != c.want {
