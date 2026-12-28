@@ -94,12 +94,16 @@ func LANAddress(l net.Addr) string {
 	if !ok || !a.IP.IsUnspecified() {
 		return ""
 	}
-	// Aucun paquet n'est envoyé : le système dit seulement quelle carte réseau servirait.
-	c, err := net.Dial("udp4", "192.0.2.1:9")
-	if err != nil {
-		return ""
-	}
-	defer c.Close()
 	_, port, _ := net.SplitHostPort(a.String())
-	return "http://" + net.JoinHostPort(c.LocalAddr().(*net.UDPAddr).IP.String(), port) + "/"
+	// Aucun paquet n'est envoyé : le système dit seulement quelle carte réseau servirait.
+	if c, err := net.Dial("udp4", "192.0.2.1:9"); err == nil {
+		defer c.Close()
+		return "http://" + net.JoinHostPort(c.LocalAddr().(*net.UDPAddr).IP.String(), port) + "/"
+	}
+	for _, n := range networks() { // réseau sans accès à Internet
+		if n.IP.To4() != nil && n.IP.IsPrivate() {
+			return "http://" + net.JoinHostPort(n.IP.String(), port) + "/"
+		}
+	}
+	return "http://<adresse de ce PC>:" + port + "/"
 }
