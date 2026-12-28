@@ -55,31 +55,112 @@ function open(id) {
 
 // Liste des conversations
 
-let editing = ''
+let editing = '', archives = false
 function drawChats() {
-  if (editing && $('chats').contains(document.activeElement)) return
+  // Seule la saisie d'un titre bloque le dessin : un simple clic donne aussi le focus à son bouton.
+  if (editing && document.activeElement?.matches('#chats input')) return
   const box = $('chats'), top = box.scrollTop
   box.textContent = ''
-  const day = new Date().setHours(0, 0, 0, 0)
+  const day = new Date().setHours(0, 0, 0, 0), main = chats.filter(c => !c.archived), old = chats.filter(c => c.archived)
   let group = ''
-  for (const c of [...chats.filter(c => c.favorite), ...chats.filter(c => !c.favorite)]) {
+  for (const c of [...main.filter(c => c.favorite), ...main.filter(c => !c.favorite)]) {
     const t = +new Date(c.updated), g = c.favorite ? 'Favoris' : t >= day ? "Aujourd'hui" : t >= day - 864e5 ? 'Hier' : t >= day - 6048e5 ? 'Cette semaine' : 'Plus ancien'
     if (g !== group) box.append(el('h3', '', group = g))
-    const on = c.id === cur && view === 'chat'
-    if (editing === c.id) { box.append(editor(c)); continue }
-    const row = el('div', 'c' + (on ? ' on' : ''))
-    const b = btn(c.title, () => { editing = ''; open(c.id) })
-    if (on) b.setAttribute('aria-current', 'page')
-    row.append(b)
-    if (working.includes(c.status)) { const d = el('span', 'dot'); d.title = 'Réponse en cours'; row.append(d) }
-    const more = btn('…', () => { editing = c.id; drawChats() }, 'more')
-    more.setAttribute('aria-label', 'Renommer ou supprimer ' + c.title)
+    box.append(chatRow(c))
+  }
+  if (old.length) {
+    const b = btn(`Archives (${old.length})`, () => { archives = !archives; drawChats(); $('chats').querySelector('.arch').focus() }, 'arch')
+    b.setAttribute('aria-expanded', archives)
+    box.append(b)
+    if (archives) box.append(...old.map(chatRow))
+  }
+  box.scrollTop = top
+}
+
+function chatRow(c) {
+  if (editing === c.id) return editor(c)
+  const on = c.id === cur && view === 'chat', row = el('div', 'c' + (on ? ' on' : ''))
+  const b = btn(c.title, () => { editing = ''; open(c.id) })
+  if (on) b.setAttribute('aria-current', 'page')
+  row.append(b)
+  if (working.includes(c.status)) { const d = el('span', 'dot'); d.title = 'Réponse en cours'; row.append(d) }
+  if (!c.archived) {
     const star = btn(c.favorite ? '★' : '☆', async () => { try { await api(`/vs/chats/${c.id}/favorite`, {favorite: !c.favorite}) } catch (e) { note(e.message) } }, 'more star' + (c.favorite ? ' on' : ''))
     star.title = c.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'
     star.setAttribute('aria-label', star.title + ' : ' + c.title); star.setAttribute('aria-pressed', !!c.favorite)
-    row.append(star, more); box.append(row)
+    row.append(star)
   }
-  box.scrollTop = top
+  const more = btn('…', () => chatMenu(c, more), 'more')
+  more.dataset.menu = c.id
+  more.title = 'Renommer, archiver, supprimer'
+  more.setAttribute('aria-label', 'Actions : ' + c.title); more.setAttribute('aria-haspopup', 'menu'); more.setAttribute('aria-expanded', menu?.id === c.id)
+  row.append(more)
+  return row
+}
+
+// Menu « … ». Posé sur la page et non dans la liste : elle défile, coupe ce qui dépasse et se redessine.
+
+let menu = null // {id, box}
+const menuButton = id => $('chats').querySelector(`[data-menu="${CSS.escape(id)}"]`)
+function closeMenu(focus) {
+  if (!menu) return
+  const b = menuButton(menu.id)
+  menu.box.remove(); menu = null
+  b?.setAttribute('aria-expanded', false)
+  if (focus) b?.focus()
+}
+
+function chatMenu(c, from) {
+  const again = menu?.id === c.id
+  closeMenu()
+  if (again) return
+  const box = el('div'), away = state.here === false
+  box.id = 'cmenu'; box.setAttribute('role', 'menu'); box.setAttribute('aria-label', 'Actions : ' + c.title)
+  const item = (text, on, cls) => { const b = btn(text, on, cls); b.setAttribute('role', 'menuitem'); box.append(b); return b }
+  item('Renommer', () => { closeMenu(); editing = c.id; drawChats(); $('chats').querySelector('input')?.select() })
+  item(c.archived ? 'Désarchiver' : 'Archiver', async () => {
+    try { await api(`/vs/chats/${c.id}/archive`, {archived: !c.archived}) } catch (e) { box.querySelector('.err')?.remove(); box.append(el('p', 'err small', e.message)); return }
+    chats = chats.map(x => x.id === c.id ? {...x, archived: !c.archived} : x)
+    closeMenu()
+    if (!c.archived && c.id === cur && view === 'chat') open(''); else drawChats()
+  })
+  const del = item('Supprimer', () => { closeMenu(); askDelete(c) }, 'err')
+  if (away) { del.disabled = true; box.append(el('p', 'mut small', 'Suppression possible seulement depuis le PC où tourne Hub-IA.')) }
+  document.body.append(box)
+  menu = {id: c.id, box}
+  from.setAttribute('aria-expanded', true)
+  const r = from.getBoundingClientRect(), h = box.offsetHeight
+  box.style.left = Math.max(8, Math.min(r.left, innerWidth - box.offsetWidth - 8)) + 'px'
+  box.style.top = Math.max(8, r.bottom + 4 + h > innerHeight ? r.top - h - 4 : r.bottom + 4) + 'px'
+  box.onkeydown = e => {
+    const l = [...box.querySelectorAll('button:enabled')], i = l.indexOf(document.activeElement)
+    const to = {ArrowDown: i + 1, ArrowUp: i - 1 + l.length, Home: 0, End: l.length - 1}[e.key]
+    if (to !== undefined) { e.preventDefault(); l[to % l.length].focus() }
+    if (e.key === 'Escape') { e.stopPropagation(); closeMenu(true) }
+    if (e.key === 'Tab') closeMenu(true)
+  }
+  box.querySelector('button').focus()
+}
+document.addEventListener('pointerdown', e => { if (menu && !menu.box.contains(e.target) && !e.target.closest('[data-menu]')) closeMenu() })
+$('chats').addEventListener('scroll', () => closeMenu(), {passive: true})
+addEventListener('resize', () => closeMenu())
+
+function askDelete(c) {
+  const d = el('dialog'), err = el('p', 'err'), no = btn('Annuler', () => d.close()), acts = el('div', 'act')
+  const yes = btn('Supprimer', async () => {
+    yes.disabled = true
+    try { await api(`/vs/chats/${c.id}/delete`, {}) } catch (e) { err.textContent = e.message; yes.disabled = false; return }
+    d.close()
+    chats = chats.filter(x => x.id !== c.id)
+    if (c.id === cur) open(''); else drawChats()
+  }, 'danger')
+  const h = el('h2', '', 'Supprimer cette conversation ?')
+  h.id = 'del-title'; d.setAttribute('aria-labelledby', h.id)
+  acts.append(no, yes)
+  d.append(h, el('p', '', `« ${c.title} » et ses photos seront effacées de ce PC, sans retour possible.`), el('p', 'mut small', 'Les fiches gardées dans « Savoir » restent.'), err, acts)
+  d.onclose = () => { d.remove(); menuButton(c.id)?.focus() }
+  document.body.append(d)
+  d.showModal(); no.focus()
 }
 
 function editor(c) {
@@ -87,10 +168,7 @@ function editor(c) {
   i.value = c.title; i.setAttribute('aria-label', 'Titre')
   const save = async () => { try { await api(`/vs/chats/${c.id}/rename`, {title: i.value}); c.title = i.value } catch {} end() }
   i.onkeydown = e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') end() }
-  row.append(i, btn('Renommer', save), btn('Supprimer', async e => {
-    if (e.target.dataset.sure) { await api(`/vs/chats/${c.id}/delete`, {}); chats = chats.filter(x => x !== c); end(); if (c.id === cur) open('') }
-    else { e.target.dataset.sure = 1; e.target.textContent = 'Supprimer pour de bon' }
-  }), btn('Annuler', end))
+  row.append(i, btn('Renommer', save), btn('Annuler', end))
   return row
 }
 

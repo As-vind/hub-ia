@@ -172,6 +172,7 @@ func (s *Server) chatAction(w http.ResponseWriter, r *http.Request) {
 	var q struct {
 		Title, Model string
 		Favorite     bool
+		Archived     bool
 	}
 	if err := readJSON(w, r, &q); err != nil {
 		s.failErr(w, r, err)
@@ -185,7 +186,12 @@ func (s *Server) chatAction(w http.ResponseWriter, r *http.Request) {
 		err = s.Chats.Rename(id, q.Title)
 	case "favorite":
 		err = s.Chats.SetFavorite(id, q.Favorite)
-	case "delete":
+	case "archive":
+		err = s.Chats.SetArchived(id, q.Archived)
+	case "delete": // sans retour possible, et la page n'a pas de mot de passe
+		if !s.here(w, r) {
+			return
+		}
 		err = s.Chats.Delete(id)
 		s.forget()
 	case "approve", "refuse":
@@ -626,6 +632,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	}
 	s.probe.watch(1)
 	defer s.probe.watch(-1)
+	here := local(r) // la page grise ce qui ne se fait que sur place
 	var states = map[string]string{}
 	changed := func(kind string, v any) bool {
 		b, _ := json.Marshal(v)
@@ -640,7 +647,9 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	defer t.Stop()
 	for i := 0; ; i++ {
 		if i%8 == 0 {
-			if !changed("state", s.state()) || !changed("live", s.live()) || !changed("chats", s.Chats.List()) {
+			st := s.state()
+			st["here"] = here
+			if !changed("state", st) || !changed("live", s.live()) || !changed("chats", s.Chats.List()) {
 				return
 			}
 		}

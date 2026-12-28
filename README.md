@@ -66,7 +66,7 @@ exacte. Au premier lancement, Windows demande s'il faut autoriser Hub-IA sur le 
 réseaux privés. Sans cela, seul ce PC voit la page.
 
 - Il n'y a **pas de mot de passe** : chaque appareil du réseau peut discuter et lire les conversations.
-- Agir sur le PC, régler l'agent, effacer un modèle, vider le Savoir et mettre à jour ne se font que sur le PC lui-même.
+- Agir sur le PC, régler l'agent, effacer un modèle ou une conversation, vider le Savoir et mettre à jour ne se font que sur le PC lui-même.
 - Le micro (dictée et conversation) ne marche que sur le PC : les navigateurs l'interdisent aux adresses `http` d'un autre appareil.
 - Une demande venue d'Internet est refusée.
 - `"listen": "127.0.0.1:8888"`, dans `hub-ia.json`, réserve la page à ce PC.
@@ -232,6 +232,8 @@ Avec le zip, ce dossier est dans celui du programme : pensez-y avant de supprime
 
 - Conversations séparées, gardées sur le PC. L'étoile met les favorites en haut de la liste. Une réponse continue si la page est fermée ;
   seul « Arrêter » l'interrompt. Un autre modèle demandé entre-temps attend son tour.
+- « … », à droite d'une conversation : la renommer, l'archiver ou la supprimer. Les archives se déplient en bas de la liste ;
+  écrire dans une conversation archivée la remet dans la liste. Supprimer demande confirmation et ne se fait que sur le PC lui-même.
 - « Réfléchir » laisse le modèle raisonner avant de répondre : plus lent, plus sûr pour un
   calcul ou une analyse difficile.
 - À côté de chaque modèle, à quoi il est bon : « voit les photos », « fait pour programmer », « sait réfléchir », et sa vitesse sur
