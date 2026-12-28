@@ -44,11 +44,15 @@ func TestAdopt(t *testing.T) {
 func TestOldConfig(t *testing.T) {
 	dir := t.TempDir()
 	put(t, filepath.Join(dir, "vsollama.json"), `{"models_dir":"ancien","listen":"0.0.0.0:11434"}`)
-	if c, err := Load(filepath.Join(dir, "hub-ia.json")); err != nil || c.ModelsDir != "ancien" || c.Listen != "0.0.0.0:11435" {
+	if c, err := Load(filepath.Join(dir, "hub-ia.json")); err != nil || c.ModelsDir != "ancien" || c.Listen != "0.0.0.0:8888" || c.OldListen != "0.0.0.0:11435" {
 		t.Errorf("%+v %v", c, err)
 	}
 	put(t, filepath.Join(dir, "hub-ia.json"), `{"models_dir":"nouveau"}`)
-	if c, err := Load(filepath.Join(dir, "hub-ia.json")); err != nil || c.ModelsDir != "nouveau" || c.Listen != DefaultListen {
+	if c, err := Load(filepath.Join(dir, "hub-ia.json")); err != nil || c.ModelsDir != "nouveau" || c.Listen != DefaultListen || c.OldListen != "127.0.0.1:11435" {
+		t.Errorf("%+v %v", c, err)
+	}
+	put(t, filepath.Join(dir, "hub-ia.json"), `{"listen":"127.0.0.1:11435"}`) // choisi à la main : respecté, et seul
+	if c, err := Load(filepath.Join(dir, "hub-ia.json")); err != nil || c.Listen != "127.0.0.1:11435" || c.OldListen != "" {
 		t.Errorf("%+v %v", c, err)
 	}
 }

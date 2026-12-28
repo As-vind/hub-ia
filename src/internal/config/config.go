@@ -19,6 +19,7 @@ import (
 
 type Config struct {
 	Listen    string   `json:"listen"`     // un seul port d'entrée
+	OldListen string   `json:"-"`          // l'adresse d'avant, gardée en plus tant que « listen » n'est pas choisi
 	ModelsDir string   `json:"models_dir"` // dossier surveillé
 	DataDir   string   `json:"data_dir"`   // manifestes, journaux, mesures
 	OldModels []string `json:"-"`          // dossiers de modèles d'avant, lus sur place
@@ -72,10 +73,15 @@ type Extra struct {
 }
 
 // DefaultListen : un port à soi, pour tourner à côté d'Ollama, qui occupe 11434.
-const DefaultListen = "127.0.0.1:11435"
+const DefaultListen = "127.0.0.1:" + port
+
+const (
+	port    = "8888"
+	oldPort = "11435" // jusqu'à la version 2.2
+)
 
 func Load(path string) (*Config, error) {
-	c := &Config{Listen: DefaultListen, KeepAlive: "15m", LoadTimeout: "0", AutoTune: true, AutoEngine: true, WebSearch: true, ScanPC: true, CheckUpdate: true}
+	c := &Config{KeepAlive: "15m", LoadTimeout: "0", AutoTune: true, AutoEngine: true, WebSearch: true, ScanPC: true, CheckUpdate: true}
 	b, err := os.ReadFile(path)
 	old := false
 	if errors.Is(err, fs.ErrNotExist) {
@@ -94,7 +100,11 @@ func Load(path string) (*Config, error) {
 		}
 	}
 	if old && strings.HasSuffix(c.Listen, ":11434") { // la version 1 prenait le port d'Ollama
-		c.Listen = strings.TrimSuffix(c.Listen, "11434") + "11435"
+		host := strings.TrimSuffix(c.Listen, "11434")
+		c.Listen, c.OldListen = host+port, host+oldPort
+	}
+	if c.Listen == "" {
+		c.Listen, c.OldListen = DefaultListen, "127.0.0.1:"+oldPort
 	}
 	return c, nil
 }

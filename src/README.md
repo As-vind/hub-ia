@@ -14,8 +14,8 @@ Sans installer :
 
 1. Décompresser le zip dans un dossier à vous, par exemple `C:\Hub-IA` (pas « Program Files »,
    où Windows interdit d'ajouter des fichiers). llama.cpp, colibrì et Python sont dedans.
-2. Lancer `hub-ia.exe`. Ollama peut rester ouvert : il garde le port 11434, Hub-IA prend le 11435.
-3. Ouvrir http://127.0.0.1:11435/, puis « Modèles », « Adaptés à mon PC ».
+2. Lancer `hub-ia.exe`. Ollama peut rester ouvert : il garde le port 11434, Hub-IA prend le 8888.
+3. Ouvrir http://127.0.0.1:8888/, puis « Modèles », « Adaptés à mon PC ».
 
 Avec une carte NVIDIA, Hub-IA télécharge une seule fois son moteur CUDA (750 à 900 Mo, sur la
 page officielle de llama.cpp et de colibrì, contrôlé par empreinte). L'avancement s'affiche dans
@@ -43,7 +43,19 @@ Hub-IA est le nouveau nom de VsOllama. Au premier lancement, il copie vos conver
 réglages de `vsollama\data` vers `hub-ia\data`, dans votre dossier personnel, et continue de lire
 les modèles de `vsollama\models` sans les déplacer. `vsollama.json` sert tant que `hub-ia.json`
 n'existe pas. Rien n'est effacé. **Le port change** : les applications réglées sur 11434 pour
-VsOllama doivent passer sur 11435.
+VsOllama doivent passer sur 8888.
+
+### Avec ou sans Ollama
+
+Hub-IA n'a pas besoin d'Ollama : ses moteurs, son port et son dossier de modèles sont à lui. Si Ollama est
+installé, ses modèles apparaissent en plus dans la liste, et eux seuls demandent qu'il le reste.
+`"ollama": "off"` les cache.
+
+### L'adresse : http://127.0.0.1:8888/
+
+Jusqu'à la version 2.2, c'était le port 11435. Il répond toujours, en plus : rien à changer dans les
+applications déjà réglées. Si un autre programme occupe 8888 (Jupyter, par exemple), Hub-IA s'ouvre sur
+11435. `listen`, dans `hub-ia.json`, impose une adresse ; elle est alors la seule.
 
 ## Carte NVIDIA : quel moteur
 

@@ -641,10 +641,22 @@ func (s *Server) load(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, s.Engines.State())
 }
 
-func Listen(addr string) (net.Listener, error) {
+// Listen ouvre l'adresse voulue et, en plus, celle d'avant s'il y en a une : la page restée
+// ouverte, les applications déjà réglées et la version qui installe celle-ci y cherchent
+// encore Hub-IA. Une seule des deux suffit, si un autre programme occupe l'autre.
+func Listen(addr, old string) ([]net.Listener, error) {
+	var out []net.Listener
 	l, err := net.Listen("tcp", addr)
-	if err != nil {
+	if err == nil {
+		out = append(out, l)
+	}
+	if old != "" {
+		if l, e := net.Listen("tcp", old); e == nil {
+			out = append(out, l)
+		}
+	}
+	if len(out) == 0 {
 		return nil, fmt.Errorf("%w\nLe port de %s est déjà pris : Hub-IA est peut-être déjà ouvert. Sinon, changez « listen » dans hub-ia.json", err, addr)
 	}
-	return l, nil
+	return out, nil
 }
