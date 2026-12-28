@@ -60,6 +60,7 @@ type Server struct {
 	Pack    *pack.Installer // moteurs CUDA, ajoutés quand une carte NVIDIA est là
 	Speech  *engine.Manager // lecture à voix haute, à côté elle aussi
 	Voice   *engine.Manager // whisper.cpp : à côté du modèle actif, jamais à sa place
+	LAN     string          // adresse pour les autres appareils ; vide : ce PC seulement
 	Agent   *agent.Agent    // mode agent : commandes, réseau, serveurs
 	Savoir  *savoir.Store   // base de connaissances locale, séparée des conversations
 	Side    *engine.Manager // petits modèles d'embeddings, qu'une application alterne avec le principal
@@ -177,12 +178,12 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, 501, r.Method+" "+r.URL.Path+" n'est pas géré par cette version de Hub-IA")
 	})
-	return guard(m)
+	return near(guard(m))
 }
 
 // here : ce qui touche au programme lui-même ne se demande que depuis ce PC.
 func (s *Server) here(w http.ResponseWriter, r *http.Request) bool {
-	if h, _, _ := net.SplitHostPort(r.RemoteAddr); !net.ParseIP(h).IsLoopback() {
+	if !local(r) {
 		s.fail(w, r, 403, "possible seulement depuis le PC où tourne Hub-IA")
 		return false
 	}
@@ -646,7 +647,11 @@ func (s *Server) load(w http.ResponseWriter, r *http.Request) {
 // encore Hub-IA. Une seule des deux suffit, si un autre programme occupe l'autre.
 func Listen(addr, old string) ([]net.Listener, error) {
 	var out []net.Listener
-	l, err := net.Listen("tcp", addr)
+	err := vacant(addr)
+	var l net.Listener
+	if err == nil {
+		l, err = net.Listen("tcp", addr)
+	}
 	if err == nil {
 		out = append(out, l)
 	}

@@ -45,6 +45,18 @@ les modèles de `vsollama\models` sans les déplacer. `vsollama.json` sert tant 
 n'existe pas. Rien n'est effacé. **Le port change** : les applications réglées sur 11434 pour
 VsOllama doivent passer sur 8888.
 
+### Depuis un autre appareil
+
+Sur le même réseau, ouvrir `http://<adresse du PC>:8888/` dans un navigateur. « Mon PC » affiche l'adresse
+exacte. Au premier lancement, Windows demande s'il faut autoriser Hub-IA sur le réseau : accepter pour les
+réseaux privés. Sans cela, seul ce PC voit la page.
+
+- Il n'y a **pas de mot de passe** : chaque appareil du réseau peut discuter et lire les conversations.
+- Agir sur le PC, régler l'agent, effacer un modèle, vider le Savoir et mettre à jour ne se font que sur le PC lui-même.
+- Le micro (dictée et conversation) ne marche que sur le PC : les navigateurs l'interdisent aux adresses `http` d'un autre appareil.
+- Une demande venue d'Internet est refusée.
+- `"listen": "127.0.0.1:8888"`, dans `hub-ia.json`, réserve la page à ce PC.
+
 ### Avec ou sans Ollama
 
 Hub-IA n'a pas besoin d'Ollama : ses moteurs, son port et son dossier de modèles sont à lui. Si Ollama est

@@ -73,7 +73,9 @@ type Extra struct {
 }
 
 // DefaultListen : un port à soi, pour tourner à côté d'Ollama, qui occupe 11434.
-const DefaultListen = "127.0.0.1:" + port
+// Ouvert au réseau de la maison : la page se visite aussi depuis un autre appareil. Ce qui
+// touche à ce PC reste réservé à ce PC (gateway/lan.go).
+const DefaultListen = "0.0.0.0:" + port
 
 const (
 	port    = "8888"

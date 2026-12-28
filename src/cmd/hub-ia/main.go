@@ -176,7 +176,7 @@ func run() error {
 	down.Start()
 	s := &gateway.Server{Cfg: cfg, Reg: reg, Engines: eng, Version: version, Chats: chats, Hub: hf, Web: webClient, Down: down,
 		Agent: ag, Savoir: know, Speech: engine.New(cfg.DataDir, times.KeepAlive, times.Load), Voice: engine.New(cfg.DataDir, times.KeepAlive, times.Load), Side: engine.New(cfg.DataDir, times.KeepAlive, times.Load)}
-	s.Quit = stop
+	s.Quit, s.LAN = stop, gateway.LANAddress(ls[0].Addr())
 	restart := false
 	s.Update = &update.Updater{API: api, Site: site, Repo: or(cfg.UpdateRepo, repo), Version: version, Exe: exe, Restart: func() { restart = true; stop() }}
 	if canceled != "" {
@@ -206,6 +206,9 @@ func run() error {
 	}
 	printModels(reg)
 	fmt.Printf("\nDossier : %s\nInterface : %s\n", cfg.ModelsDir, page)
+	if s.LAN != "" {
+		fmt.Printf("Depuis un autre appareil du réseau : %s\n", s.LAN)
+	}
 	fmt.Printf("llama.cpp : %s\ncolibrì : %s\n", or(cfg.LlamaServer, "introuvable"), or(cfg.ColibriDir, reg.ToolErr))
 	fmt.Printf("\nPrêt. Ouvrez %s dans votre navigateur.\nDéposez un modèle .gguf dans %s pour commencer : il apparaîtra tout seul.\nCette fenêtre n'affiche que le journal ; vous pouvez la laisser de côté.\n", page, cfg.ModelsDir)
 

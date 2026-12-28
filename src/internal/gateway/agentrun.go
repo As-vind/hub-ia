@@ -139,7 +139,11 @@ func (s *Server) doStep(ctx context.Context, id string, act *agent.Action, up fu
 	} else {
 		up(func(m *chat.Message) { m.Status = chat.Running; m.Query = act.Title })
 	}
-	out, err := s.Agent.Do(ctx, act, nil)
+	var out string
+	err := errAway // en dernier recours : une question posée d'ailleurs ne va pas jusqu'à l'agent
+	if !isAway(ctx) {
+		out, err = s.Agent.Do(ctx, act, nil)
+	}
 	st := chat.Step{Tool: act.Tool, Title: act.Title, Output: out, Warnings: act.Warnings}
 	reply := out
 	if err != nil && ctx.Err() == nil {
