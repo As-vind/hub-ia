@@ -39,9 +39,13 @@ const (
 // voiceDir est caché dans le dossier des modèles : même disque, et ignoré par le balayage.
 func (s *Server) voiceDir() string {
 	d := filepath.Join(s.Cfg.ModelsDir, ".voix")
-	if _, err := os.Stat(d); err != nil && s.Cfg.OldModels != "" {
-		if o := filepath.Join(s.Cfg.OldModels, ".voix"); config.Find("whisper-server", o) != "" { // déjà installée par la version 1
-			return o
+	if _, err := os.Stat(d); err != nil {
+		for _, old := range s.Cfg.OldModels { // déjà installée là avant
+			o := filepath.Join(old, ".voix")
+			voices, _ := filepath.Glob(filepath.Join(o, "*.gguf"))
+			if len(voices) > 0 || config.Find("whisper-server", o) != "" {
+				return o
+			}
 		}
 	}
 	return d

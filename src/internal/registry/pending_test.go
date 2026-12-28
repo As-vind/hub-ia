@@ -44,7 +44,7 @@ func write(t *testing.T, p string, b []byte) {
 }
 
 func registry(t *testing.T) *Registry {
-	r := &Registry{Dir: t.TempDir(), Old: t.TempDir(), Data: t.TempDir(), LlamaOK: true}
+	r := &Registry{Dir: t.TempDir(), Old: []string{t.TempDir()}, Data: t.TempDir(), LlamaOK: true}
 	r.models, r.pending = map[string]*Model{}, map[string]waiting{}
 	r.speeds, r.tuned = map[string]map[string]float64{}, map[string]map[string]bool{}
 	r.machine, r.kick = hw.Machine{OS: "linux", RAM: 16e9, DiskReal: true}, make(chan struct{}, 1)
@@ -130,7 +130,7 @@ func TestLocked(t *testing.T) {
 
 func TestOldFolder(t *testing.T) {
 	r := registry(t)
-	write(t, filepath.Join(r.Old, "ancien.gguf"), tiny())
+	write(t, filepath.Join(r.Old[0], "ancien.gguf"), tiny())
 	write(t, filepath.Join(r.Dir, "neuf.gguf"), tiny())
 	r.scan(true)
 	m := r.Get("ancien")
@@ -143,7 +143,7 @@ func TestOldFolder(t *testing.T) {
 	if !exists(filepath.Join(r.Dir, "neuf.gguf")) || exists(m.Path) {
 		t.Error("mauvais fichier effacé")
 	}
-	if _, err := os.Stat(r.Old); err != nil {
+	if _, err := os.Stat(r.Old[0]); err != nil {
 		t.Error("le dossier lui-même est effacé")
 	}
 }

@@ -1,4 +1,4 @@
-# Hub-IA 2.2
+# Hub-IA 2.3
 
 Un dossier de modèles, un port, le bon moteur. Hub-IA examine le PC (carte graphique,
 RAM, processeur, SSD), lit l'en-tête de chaque modèle et choisit seul où le mettre et avec
@@ -14,13 +14,27 @@ Sans installer :
 
 1. Décompresser le zip dans un dossier à vous, par exemple `C:\Hub-IA` (pas « Program Files »,
    où Windows interdit d'ajouter des fichiers). llama.cpp, colibrì et Python sont dedans.
-2. Lancer `hub-ia.exe`. Ollama peut rester ouvert : il garde le port 11434, Hub-IA prend le 11435.
-3. Ouvrir http://127.0.0.1:11435/, puis « Modèles », « Adaptés à mon PC ».
+2. Lancer `hub-ia.exe`. Ollama peut rester ouvert : il garde le port 11434, Hub-IA prend le 8888.
+3. Ouvrir http://127.0.0.1:8888/, puis « Modèles », « Adaptés à mon PC ».
 
 Avec une carte NVIDIA, Hub-IA télécharge une seule fois son moteur CUDA (750 à 900 Mo, sur la
 page officielle de llama.cpp et de colibrì, contrôlé par empreinte). L'avancement s'affiche dans
 « Mon PC » ; une coupure est reprise. En attendant, et pour toujours avec une carte AMD ou Intel,
 la carte passe par Vulkan, déjà dans le zip.
+
+## Démarrer sous Linux
+
+Sur un PC ou un serveur x64 récent (Ubuntu 22.04, Debian 12 ou plus) :
+
+```
+tar xzf hub-ia-linux-x64.tar.gz
+./hub-ia-linux/install.sh
+```
+
+Sans droits administrateur, Hub-IA s'installe dans `~/.local/share/hub-ia`, démarre et se relance avec la session
+(service systemd de l'utilisateur). Les modèles vont dans `~/hub-ia/models`. Pour qu'il reste allumé sans session
+ouverte : `sudo loginctl enable-linger $USER`. `./hub-ia-linux/install.sh --retirer` l'enlève et garde modèles et
+conversations. llama.cpp (processeur et Vulkan) et la voix de lecture sont compris ; colibrì, CUDA et la dictée, non.
 
 ### Mettre à jour
 
@@ -34,7 +48,7 @@ Les moteurs (llama.cpp, colibrì) ne sont pas changés par ce bouton. Pour eux, 
 
 ### Désinstaller
 
-Paramètres de Windows, « Applications installées », Hub-IA. Les modèles du dossier `models` sont
+Paramètres de Windows, « Applications installées », Hub-IA. Vos modèles sont
 toujours gardés. Les conversations aussi, sauf si vous cochez « Conversations et réglages ».
 
 ### Venir de VsOllama (version 1)
@@ -43,7 +57,31 @@ Hub-IA est le nouveau nom de VsOllama. Au premier lancement, il copie vos conver
 réglages de `vsollama\data` vers `hub-ia\data`, dans votre dossier personnel, et continue de lire
 les modèles de `vsollama\models` sans les déplacer. `vsollama.json` sert tant que `hub-ia.json`
 n'existe pas. Rien n'est effacé. **Le port change** : les applications réglées sur 11434 pour
-VsOllama doivent passer sur 11435.
+VsOllama doivent passer sur 8888.
+
+### Depuis un autre appareil
+
+Sur le même réseau, ouvrir `http://<adresse du PC>:8888/` dans un navigateur. « Mon PC » affiche l'adresse
+exacte. Au premier lancement, Windows demande s'il faut autoriser Hub-IA sur le réseau : accepter pour les
+réseaux privés. Sans cela, seul ce PC voit la page.
+
+- Il n'y a **pas de mot de passe** : chaque appareil du réseau peut discuter et lire les conversations.
+- Agir sur le PC, régler l'agent, effacer un modèle, vider le Savoir et mettre à jour ne se font que sur le PC lui-même.
+- Le micro (dictée et conversation) ne marche que sur le PC : les navigateurs l'interdisent aux adresses `http` d'un autre appareil.
+- Une demande venue d'Internet est refusée.
+- `"listen": "127.0.0.1:8888"`, dans `hub-ia.json`, réserve la page à ce PC.
+
+### Avec ou sans Ollama
+
+Hub-IA n'a pas besoin d'Ollama : ses moteurs, son port et son dossier de modèles sont à lui. Si Ollama est
+installé, ses modèles apparaissent en plus dans la liste, et eux seuls demandent qu'il le reste.
+`"ollama": "off"` les cache.
+
+### L'adresse : http://127.0.0.1:8888/
+
+Jusqu'à la version 2.2, c'était le port 11435. Il répond toujours, en plus : rien à changer dans les
+applications déjà réglées. Si un autre programme occupe 8888 (Jupyter, par exemple), Hub-IA s'ouvre sur
+11435. `listen`, dans `hub-ia.json`, impose une adresse ; elle est alors la seule.
 
 ## Carte NVIDIA : quel moteur
 
@@ -165,9 +203,16 @@ Quand il agit, et si « Internet » est coché dans Options, le modèle peut **c
 
 ## Vos modèles restent à vous
 
-Placez dans `models`, à côté de `hub-ia.exe` (ou dans `models_dir` de la configuration), les modèles déjà
-téléchargés, dans des sous-dossiers si vous voulez. Ils apparaissent seuls et servent sans
-connexion, même s'ils disparaissent un jour d'Internet. Hub-IA ne les modifie pas ; seul
+Glissez vos modèles dans le dossier de Hub-IA, dans des sous-dossiers si vous voulez. C'est un dossier ordinaire, jamais caché :
+
+- avec l'installeur : `hub-ia\models`, dans votre dossier personnel (`C:\Users\votre nom\hub-ia\models`) ;
+- avec le zip, ou installé ailleurs que l'endroit proposé : `models`, à côté de `hub-ia.exe` ;
+- `models_dir`, dans la configuration, le remplace par celui de votre choix.
+
+Jusqu'à la version 2.2, l'installeur utilisait un dossier caché. Les modèles qui y sont restent dans la
+liste, sans être déplacés ; les nouveaux vont dans le dossier visible.
+
+Les modèles apparaissent seuls et servent sans connexion, même s'ils disparaissent un jour d'Internet. Hub-IA ne les modifie pas ; seul
 « Supprimer du disque », confirmé par un second clic, les efface.
 
 **Les modèles rangés ailleurs sont trouvés tout seuls** : LM Studio, Hugging Face, Jan, GPT4All, Msty,
@@ -181,7 +226,7 @@ Les dossiers de Windows et des programmes sont sautés, comme les fichiers OneDr
 parmi les modèles est cité avec la raison : copie en cours, partie manquante, téléchargement
 incomplet, fichier ouvert par un autre programme, archive à extraire, format non géré.
 
-Ce dossier est dans celui du programme : pensez-y avant de supprimer ou de déplacer Hub-IA.
+Avec le zip, ce dossier est dans celui du programme : pensez-y avant de supprimer ou de déplacer Hub-IA.
 
 ## Ce que fait la page
 

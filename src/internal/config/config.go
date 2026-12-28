@@ -18,12 +18,13 @@ import (
 )
 
 type Config struct {
-	Listen    string `json:"listen"`     // un seul port d'entrée
-	ModelsDir string `json:"models_dir"` // dossier surveillé
-	DataDir   string `json:"data_dir"`   // manifestes, journaux, mesures
-	OldModels string `json:"-"`          // dossier des modèles de la version 1, lu sur place
-	Context   int    `json:"context"`    // tokens de contexte ; 0 : choisi selon le modèle et la mémoire
-	KeepAlive string `json:"keep_alive"` // "5m" ; "-1" : ne jamais décharger
+	Listen    string   `json:"listen"`     // un seul port d'entrée
+	OldListen string   `json:"-"`          // l'adresse d'avant, gardée en plus tant que « listen » n'est pas choisi
+	ModelsDir string   `json:"models_dir"` // dossier surveillé
+	DataDir   string   `json:"data_dir"`   // manifestes, journaux, mesures
+	OldModels []string `json:"-"`          // dossiers de modèles d'avant, lus sur place
+	Context   int      `json:"context"`    // tokens de contexte ; 0 : choisi selon le modèle et la mémoire
+	KeepAlive string   `json:"keep_alive"` // "5m" ; "-1" : ne jamais décharger
 	// "0" : aucun délai. Un chargement lent n'est jamais coupé, un moteur planté est signalé tout de suite.
 	LoadTimeout string `json:"load_timeout"`
 
@@ -72,10 +73,17 @@ type Extra struct {
 }
 
 // DefaultListen : un port à soi, pour tourner à côté d'Ollama, qui occupe 11434.
-const DefaultListen = "127.0.0.1:11435"
+// Ouvert au réseau de la maison : la page se visite aussi depuis un autre appareil. Ce qui
+// touche à ce PC reste réservé à ce PC (gateway/lan.go).
+const DefaultListen = "0.0.0.0:" + port
+
+const (
+	port    = "8888"
+	oldPort = "11435" // jusqu'à la version 2.2
+)
 
 func Load(path string) (*Config, error) {
-	c := &Config{Listen: DefaultListen, KeepAlive: "15m", LoadTimeout: "0", AutoTune: true, AutoEngine: true, WebSearch: true, ScanPC: true, CheckUpdate: true}
+	c := &Config{KeepAlive: "15m", LoadTimeout: "0", AutoTune: true, AutoEngine: true, WebSearch: true, ScanPC: true, CheckUpdate: true}
 	b, err := os.ReadFile(path)
 	old := false
 	if errors.Is(err, fs.ErrNotExist) {
@@ -94,7 +102,11 @@ func Load(path string) (*Config, error) {
 		}
 	}
 	if old && strings.HasSuffix(c.Listen, ":11434") { // la version 1 prenait le port d'Ollama
-		c.Listen = strings.TrimSuffix(c.Listen, "11434") + "11435"
+		host := strings.TrimSuffix(c.Listen, "11434")
+		c.Listen, c.OldListen = host+port, host+oldPort
+	}
+	if c.Listen == "" {
+		c.Listen, c.OldListen = DefaultListen, "127.0.0.1:"+oldPort
 	}
 	return c, nil
 }
@@ -113,9 +125,7 @@ func (c *Config) Resolve() error {
 		if c.ModelsDir, err = fixedModels(filepath.Dir(exe), base); err != nil {
 			return err
 		}
-		if old := filepath.Join(base, oldName, "models"); isDir(old) {
-			c.OldModels = old
-		}
+		c.OldModels = oldModels(c.ModelsDir, filepath.Join(filepath.Dir(exe), "models"), filepath.Join(base, oldName, "models"))
 	}
 	if c.DataDir == "" {
 		c.DataDir = filepath.Join(base, "hub-ia", "data")
@@ -222,8 +232,6 @@ func ParseKeepAlive(s string) (time.Duration, error) {
 	}
 	return d, nil
 }
-
-func isDir(p string) bool { st, err := os.Stat(p); return err == nil && st.IsDir() }
 
 func exists(p string) bool { st, err := os.Stat(p); return err == nil && !st.IsDir() }
 

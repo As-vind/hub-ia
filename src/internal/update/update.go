@@ -16,13 +16,15 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
-const Asset = "hub-ia.exe" // fichier attendu dans chaque version publiée
+// Asset est le fichier attendu dans chaque version publiée.
+var Asset = map[bool]string{true: "hub-ia.exe", false: "hub-ia-" + runtime.GOOS + "-" + runtime.GOARCH}[runtime.GOOS == "windows"]
 
 // State est ce que la page montre.
 type State struct {

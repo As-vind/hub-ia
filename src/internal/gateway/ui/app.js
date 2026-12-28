@@ -461,13 +461,15 @@ function needVoice() {
 }
 
 let rec = null
+// Hors de ce PC, l'adresse est en http : les navigateurs y interdisent le micro.
+const noMic = () => isSecureContext ? 'Le navigateur n\'a pas accès au micro. Autorisez-le pour cette page.' : 'Depuis un autre appareil, le navigateur interdit le micro à cette page. Il marche sur le PC où tourne Hub-IA.'
 const micOn = on => { const b = $('mic'); b.classList.toggle('on', on); b.setAttribute('aria-label', on ? 'Terminer la dictée' : 'Dicter'); b.title = on ? 'Terminer : le texte s\'écrit dans le message' : 'Dicter : écrit ce que vous dites' }
 $('mic').onclick = async () => {
   if (rec) { rec.stop(); return }
   if (!state.voice?.ready) { needVoice(); return }
   note(''); hush()
   let s
-  try { s = await navigator.mediaDevices.getUserMedia({audio: true}) } catch { note('Le navigateur n\'a pas accès au micro. Autorisez-le pour cette page.'); return }
+  try { s = await navigator.mediaDevices.getUserMedia({audio: true}) } catch { note(noMic()); return }
   const parts = []
   rec = new MediaRecorder(s)
   rec.ondataavailable = e => parts.push(e.data)
@@ -584,7 +586,7 @@ $('talk').onclick = async () => {
   const k = talking = {abort: new AbortController(), turns: 0}
   $('talk').setAttribute('aria-pressed', true); openVoice(); said('J\'ouvre le micro')
   try {
-    try { k.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}}) } catch { throw new Error('Le navigateur n\'a pas accès au micro. Autorisez-le pour cette page.') }
+    try { k.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}}) } catch { throw new Error(noMic()) }
     if (talking !== k) { k.stream.getTracks().forEach(t => t.stop()); return }
     while (talking === k) {
       if (last && working.includes(last.m.status)) { said('Une réponse est en cours', true); await sleep(200); continue }
@@ -788,7 +790,7 @@ const msgs = {}
 function drawModels() {
   $('dir').textContent = state.models_dir
   $('old').hidden = !state.old_models_dir
-  if (state.old_models_dir) $('old').textContent = 'Les modèles de la version 1 sont lus aussi, sur place : ' + state.old_models_dir
+  if (state.old_models_dir) $('old').textContent = 'Vos modèles déjà rangés ici restent utilisés, sans rien déplacer : ' + state.old_models_dir
   const box = $('mine'), out = []
   if (state.colibri_error) out.push(el('p', 'mut', 'colibrì indisponible : ' + state.colibri_error))
   for (const n of state.copying || []) out.push(el('p', n.why === 'copie en cours' ? 'mut' : 'err small', `${n.name} : ${n.why}.`))
@@ -975,6 +977,7 @@ function drawPC() {
   add('RAM', `${go(m.ram)}, ${num(m.ram_gbs)} Go/s mesurés`)
   add('SSD', `${num(m.disk_gbs)} Go/s ${m.disk_measured ? 'mesurés' : '(supposé)'}, ${go(m.disk_free)} libres`)
   add('llama.cpp', state.engines['llama.cpp'] || 'introuvable'); add('colibrì', state.engines.colibri || 'introuvable : ' + state.colibri_error)
+  add('Depuis un autre appareil', state.lan ? state.lan + ' (même réseau, sans mot de passe)' : 'non : Hub-IA ne répond qu\'à ce PC')
   add('Dictée', state.voice.ready ? state.voice.model : 'pas encore installée')
   add('Réglage automatique', state.auto_tune ? 'activé : les réglages sont essayés quand le modèle chargé ne sert plus depuis 90 s' : 'désactivé dans hub-ia.json')
   const g = used.reduce((s, x) => s + Math.max(0, x.vram - 1e9), 0), r = Math.max(0, m.ram - Math.max(4e9, m.ram * .12))

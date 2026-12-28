@@ -34,7 +34,7 @@ import (
 
 // Remplacés à la compilation pour les essais (-ldflags -X).
 var (
-	version   = "2.2.0"
+	version   = "2.3.0"
 	api, site string
 )
 
@@ -70,15 +70,20 @@ func run() error {
 		return err
 	}
 	if cmd == "stop" {
-		return quit(cfg.Listen)
+		return errors.Join(quit(cfg.Listen), quit(cfg.OldListen))
 	}
-	page := "http://" + update.Local(cfg.Listen) + "/"
-	if v := update.Ping(cfg.Listen); v != "" && cmd != "scan" {
-		fmt.Printf("Hub-IA %s est déjà ouvert : %s\n", v, page)
-		if *open {
-			return hw.Browse(page)
+	for _, a := range []string{cfg.Listen, cfg.OldListen} {
+		if cmd == "scan" || a == "" {
+			continue
 		}
-		return errors.New("rien d'autre à lancer")
+		if v := update.Ping(a); v != "" {
+			page := "http://" + update.Local(a) + "/"
+			fmt.Printf("Hub-IA %s est déjà ouvert : %s\n", v, page)
+			if *open {
+				return hw.Browse(page)
+			}
+			return errors.New("rien d'autre à lancer")
+		}
 	}
 	canceled := update.Clean(exe)
 	if err := cfg.Resolve(); err != nil {
@@ -139,10 +144,15 @@ func run() error {
 		return nil
 	}
 
-	l, err := gateway.Listen(cfg.Listen)
+	ls, err := gateway.Listen(cfg.Listen, cfg.OldListen)
 	if err != nil {
 		return err
 	}
+	addr := ls[0].Addr().String()
+	if addr == cfg.OldListen {
+		slog.Warn("port occupé par un autre programme : Hub-IA garde son ancien port", "occupé", cfg.Listen, "utilisé", addr)
+	}
+	page := "http://" + update.Local(addr) + "/"
 	if err := reg.Start(ctx, mach); err != nil {
 		return err
 	}
@@ -166,7 +176,7 @@ func run() error {
 	down.Start()
 	s := &gateway.Server{Cfg: cfg, Reg: reg, Engines: eng, Version: version, Chats: chats, Hub: hf, Web: webClient, Down: down,
 		Agent: ag, Savoir: know, Speech: engine.New(cfg.DataDir, times.KeepAlive, times.Load), Voice: engine.New(cfg.DataDir, times.KeepAlive, times.Load), Side: engine.New(cfg.DataDir, times.KeepAlive, times.Load)}
-	s.Quit = stop
+	s.Quit, s.LAN = stop, gateway.LANAddress(ls[0].Addr())
 	restart := false
 	s.Update = &update.Updater{API: api, Site: site, Repo: or(cfg.UpdateRepo, repo), Version: version, Exe: exe, Restart: func() { restart = true; stop() }}
 	if canceled != "" {
@@ -195,9 +205,12 @@ func run() error {
 		go s.TuneLoop(ctx)
 	}
 	printModels(reg)
-	fmt.Printf("\nDossier : %s\nInterface : http://%s/\n", cfg.ModelsDir, l.Addr())
+	fmt.Printf("\nDossier : %s\nInterface : %s\n", cfg.ModelsDir, page)
+	if s.LAN != "" {
+		fmt.Printf("Depuis un autre appareil du réseau : %s\n", s.LAN)
+	}
 	fmt.Printf("llama.cpp : %s\ncolibrì : %s\n", or(cfg.LlamaServer, "introuvable"), or(cfg.ColibriDir, reg.ToolErr))
-	fmt.Printf("\nPrêt. Ouvrez http://%s/ dans votre navigateur.\nDéposez un modèle .gguf dans %s pour commencer : il apparaîtra tout seul.\nCette fenêtre n'affiche que le journal ; vous pouvez la laisser de côté.\n", l.Addr(), cfg.ModelsDir)
+	fmt.Printf("\nPrêt. Ouvrez %s dans votre navigateur.\nDéposez un modèle .gguf dans %s pour commencer : il apparaîtra tout seul.\nCette fenêtre n'affiche que le journal ; vous pouvez la laisser de côté.\n", page, cfg.ModelsDir)
 
 	if *open {
 		if err := hw.Browse(page); err != nil {
@@ -216,20 +229,23 @@ func run() error {
 		srv.Shutdown(c)
 		srv.Close()
 	}()
-	if err := srv.Serve(l); !errors.Is(err, http.ErrServerClosed) {
+	for _, l := range ls[1:] {
+		go srv.Serve(l)
+	}
+	if err := srv.Serve(ls[0]); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	<-closed
 	s.Close() // au cas où une requête aurait relancé un moteur pendant l'arrêt
 	if restart {
-		return update.Relaunch(exe, os.Args[1:], cfg.Listen, 90*time.Second)
+		return update.Relaunch(exe, os.Args[1:], addr, 90*time.Second)
 	}
 	return nil
 }
 
 // quit demande au Hub-IA ouvert de se fermer, et attend que ce soit fait.
 func quit(addr string) error {
-	if update.Ping(addr) == "" {
+	if addr == "" || update.Ping(addr) == "" {
 		return nil
 	}
 	res, err := http.Post("http://"+update.Local(addr)+"/vs/quit", "application/json", nil)

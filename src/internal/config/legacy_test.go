@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -43,11 +44,15 @@ func TestAdopt(t *testing.T) {
 func TestOldConfig(t *testing.T) {
 	dir := t.TempDir()
 	put(t, filepath.Join(dir, "vsollama.json"), `{"models_dir":"ancien","listen":"0.0.0.0:11434"}`)
-	if c, err := Load(filepath.Join(dir, "hub-ia.json")); err != nil || c.ModelsDir != "ancien" || c.Listen != "0.0.0.0:11435" {
+	if c, err := Load(filepath.Join(dir, "hub-ia.json")); err != nil || c.ModelsDir != "ancien" || c.Listen != "0.0.0.0:8888" || c.OldListen != "0.0.0.0:11435" {
 		t.Errorf("%+v %v", c, err)
 	}
 	put(t, filepath.Join(dir, "hub-ia.json"), `{"models_dir":"nouveau"}`)
-	if c, err := Load(filepath.Join(dir, "hub-ia.json")); err != nil || c.ModelsDir != "nouveau" || c.Listen != DefaultListen {
+	if c, err := Load(filepath.Join(dir, "hub-ia.json")); err != nil || c.ModelsDir != "nouveau" || c.Listen != DefaultListen || c.OldListen != "127.0.0.1:11435" {
+		t.Errorf("%+v %v", c, err)
+	}
+	put(t, filepath.Join(dir, "hub-ia.json"), `{"listen":"127.0.0.1:11435"}`) // choisi à la main : respecté, et seul
+	if c, err := Load(filepath.Join(dir, "hub-ia.json")); err != nil || c.Listen != "127.0.0.1:11435" || c.OldListen != "" {
 		t.Errorf("%+v %v", c, err)
 	}
 }
@@ -64,8 +69,28 @@ func TestFixedModels(t *testing.T) {
 	if d, err := fixedModels(here, home); err != nil || d != filepath.Join(here, "models") {
 		t.Error(d, err)
 	}
+	for _, d := range []string{"AppData/Local/Programs/Hub-IA", ".prog"} { // caché : jamais là
+		if d, err := fixedModels(filepath.Join(root, "moi", filepath.FromSlash(d)), home); err != nil || d != filepath.Join(home, "hub-ia", "models") {
+			t.Error(d, err)
+		}
+	}
 	put(t, filepath.Join(root, "protege", "models"), "un fichier empêche de créer le dossier")
 	if d, err := fixedModels(filepath.Join(root, "protege"), home); err != nil || d != filepath.Join(home, "hub-ia", "models") {
 		t.Error(d, err)
+	}
+}
+
+// Installé dans AppData avec des modèles : ils restent où ils sont et continuent d'être lus.
+func TestOldModels(t *testing.T) {
+	root := t.TempDir()
+	dir, before, empty := filepath.Join(root, "hub-ia", "models"), filepath.Join(root, "AppData", "models"), filepath.Join(root, "vide")
+	put(t, filepath.Join(before, "sous", "m.gguf"), "x")
+	put(t, filepath.Join(empty, noticeName), "x")
+	os.MkdirAll(filepath.Join(empty, ".downloads"), 0o755)
+	if got := oldModels(dir, before, empty, filepath.Join(root, "absent"), dir); !slices.Equal(got, []string{before}) {
+		t.Error(got)
+	}
+	if read(filepath.Join(before, "sous", "m.gguf")) != "x" {
+		t.Error("modèle touché")
 	}
 }

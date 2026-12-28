@@ -66,7 +66,7 @@ func Ping(addr string) string {
 	return v["hub-ia"]
 }
 
-// Local : « 0.0.0.0:11435 » s'écoute, mais ne se visite pas.
+// Local : « 0.0.0.0:8888 » s'écoute, mais ne se visite pas.
 func Local(addr string) string {
 	h, port, err := net.SplitHostPort(addr)
 	if ip := net.ParseIP(h); err == nil && (h == "" || ip != nil && ip.IsUnspecified()) {

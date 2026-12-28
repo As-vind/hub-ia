@@ -44,11 +44,11 @@ func (s *Server) take(id string) *pending {
 
 // agentRoutes : réglages de l'agent et vérification d'une empreinte de serveur.
 func (s *Server) agentRoutes(m *http.ServeMux) {
-	m.HandleFunc("GET /vs/agent", func(w http.ResponseWriter, _ *http.Request) {
+	m.HandleFunc("GET /vs/agent", s.onlyHere(func(w http.ResponseWriter, _ *http.Request) {
 		set := s.Agent.Settings()
 		reply(w, 200, map[string]any{"settings": set, "os": agent.OS()})
-	})
-	m.HandleFunc("POST /vs/agent", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	m.HandleFunc("POST /vs/agent", s.onlyHere(func(w http.ResponseWriter, r *http.Request) {
 		var set agent.Settings
 		if err := readJSON(w, r, &set); err != nil {
 			s.failErr(w, r, err)
@@ -59,8 +59,8 @@ func (s *Server) agentRoutes(m *http.ServeMux) {
 			return
 		}
 		reply(w, 200, ok)
-	})
-	m.HandleFunc("POST /vs/agent/keyscan", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	m.HandleFunc("POST /vs/agent/keyscan", s.onlyHere(func(w http.ResponseWriter, r *http.Request) {
 		var q struct {
 			Host string
 			Port int
@@ -75,7 +75,7 @@ func (s *Server) agentRoutes(m *http.ServeMux) {
 			return
 		}
 		reply(w, 200, map[string]any{"keys": keys, "fingerprints": prints})
-	})
+	}))
 }
 
 // approve exécute l'action en attente, puis laisse l'agent continuer. refuse l'annule.

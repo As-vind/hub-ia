@@ -47,12 +47,12 @@ func (s *Server) pageRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /vs/hub/search", s.hubSearch)
 	m.HandleFunc("GET /vs/hub/suggest", s.hubSuggest)
 	m.HandleFunc("GET /vs/hub/repo", s.hubRepo)
-	m.HandleFunc("POST /vs/hub/token", s.hubToken)
+	m.HandleFunc("POST /vs/hub/token", s.onlyHere(s.hubToken))
 	m.HandleFunc("POST /vs/downloads", s.download)
 	m.HandleFunc("POST /vs/downloads/{action}", s.downloadAction)
 	m.HandleFunc("POST /vs/locate", s.locate)
 	m.HandleFunc("PUT /vs/upload", s.upload)
-	m.HandleFunc("POST /vs/models/remove", s.removeModel)
+	m.HandleFunc("POST /vs/models/remove", s.onlyHere(s.removeModel))
 	m.HandleFunc("POST /vs/voice/install", s.installVoice)
 }
 
@@ -139,6 +139,14 @@ func (s *Server) usable(model string, images bool) error {
 func (s *Server) begin(w http.ResponseWriter, r *http.Request, id, model string, q *chat.Message, resume bool) {
 	// Le contexte de la réponse n'est pas celui de la requête : fermer la page ne l'arrête pas.
 	ctx, cancel := context.WithCancel(context.Background())
+	if !local(r) {
+		if resume && s.acting(id) { // reprendre, ce serait agir sur ce PC
+			cancel()
+			s.here(w, r)
+			return
+		}
+		ctx = away(ctx)
+	}
 	id, err := s.Chats.Begin(id, model, q, resume, cancel)
 	if err != nil {
 		cancel()
@@ -181,6 +189,9 @@ func (s *Server) chatAction(w http.ResponseWriter, r *http.Request) {
 		err = s.Chats.Delete(id)
 		s.forget()
 	case "approve", "refuse":
+		if !s.here(w, r) {
+			return
+		}
 		if c, _, e := s.Chats.Get(id); e == nil {
 			model := cmp.Or(q.Model, c.Model)
 			ctx, cancel := context.WithCancel(context.Background())
@@ -222,7 +233,7 @@ func (s *Server) chatAction(w http.ResponseWriter, r *http.Request) {
 
 // answer produit une réponse en tâche de fond. Rien ici ne limite sa durée.
 func (s *Server) answer(ctx context.Context, id, model string, resume bool) {
-	if resume && s.Agent != nil && acted(s.Chats, id) {
+	if resume && !isAway(ctx) && s.Agent != nil && acted(s.Chats, id) {
 		s.agentAnswer(ctx, id, model, true)
 		return
 	}
@@ -714,7 +725,7 @@ func (s *Server) state() map[string]any {
 		o["traits"] = traits(m)
 		models = append(models, o)
 	}
-	return map[string]any{"version": s.Version, "models_dir": s.Reg.Dir, "models": models, "old_models_dir": s.Cfg.OldModels, "scan_pc": s.Cfg.ScanPC, "copying": s.Reg.Copying(), "ollama": lib,
+	return map[string]any{"version": s.Version, "models_dir": s.Reg.Dir, "models": models, "old_models_dir": strings.Join(s.Cfg.OldModels, " ; "), "scan_pc": s.Cfg.ScanPC, "lan": s.LAN, "copying": s.Reg.Copying(), "ollama": lib,
 		"machine": mach, "engines": engines, "colibri_error": s.Reg.ToolErr, "voice": s.voiceState(), "speech": s.speechState(), "web_search": s.Cfg.WebSearch, "hf_token": s.Hub.HasToken(), "prefs": s.prefs(), "auto_tune": s.Cfg.AutoTune, "auto_engine": s.Cfg.AutoEngine, "several": mach.Several()}
 }
 

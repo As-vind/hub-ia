@@ -39,12 +39,12 @@ func (s *Server) savoirRoutes(m *http.ServeMux) {
 		}
 		reply(w, 200, ok)
 	})
-	m.HandleFunc("POST /vs/savoir/clear", func(w http.ResponseWriter, _ *http.Request) {
+	m.HandleFunc("POST /vs/savoir/clear", s.onlyHere(func(w http.ResponseWriter, _ *http.Request) {
 		if s.Savoir != nil {
 			s.Savoir.Clear()
 		}
 		reply(w, 200, ok)
-	})
+	}))
 	m.HandleFunc("POST /vs/savoir/keepall", func(w http.ResponseWriter, r *http.Request) {
 		var q struct {
 			KeepAll bool `json:"keep_all"`

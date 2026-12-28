@@ -39,8 +39,8 @@ type Job struct {
 
 type Downloads struct {
 	Hub    *Client
-	Models string // dossier des modèles
-	Old    string // dossier de la version 1 : ses téléchargements en plan y reprennent
+	Models string   // dossier des modèles
+	Old    []string // dossiers d'avant : leurs téléchargements en plan y reprennent
 	OnDone func()
 
 	mu   sync.Mutex
@@ -58,9 +58,9 @@ func (d *Downloads) root() string { return filepath.Join(d.Models, ".downloads")
 // dir est le dossier de travail d'un téléchargement.
 func (d *Downloads) dir(id string) string {
 	p := filepath.Join(d.root(), id)
-	if d.Old != "" {
-		if _, err := os.Stat(p); err != nil {
-			if o := filepath.Join(d.Old, ".downloads", id); exists(filepath.Join(o, "job.json")) {
+	if !exists(p) {
+		for _, old := range d.Old {
+			if o := filepath.Join(old, ".downloads", id); exists(filepath.Join(o, "job.json")) {
 				return o
 			}
 		}
@@ -74,8 +74,8 @@ func exists(p string) bool { _, err := os.Stat(p); return err == nil }
 func (d *Downloads) Start() {
 	d.jobs = map[string]*job{}
 	files, _ := filepath.Glob(filepath.Join(d.root(), "*", "job.json"))
-	if d.Old != "" {
-		more, _ := filepath.Glob(filepath.Join(d.Old, ".downloads", "*", "job.json"))
+	for _, old := range d.Old {
+		more, _ := filepath.Glob(filepath.Join(old, ".downloads", "*", "job.json"))
 		files = append(more, files...) // le même nom des deux côtés : le nouveau dossier l'emporte
 	}
 	for _, f := range files {

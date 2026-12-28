@@ -113,7 +113,7 @@ func (s *Server) research(ctx context.Context, id, model string, run func(*call)
 		return
 	}
 	online := q.Online && s.Cfg.WebSearch
-	able := q.Agent && s.Agent != nil && len(q.Images) == 0 // l'agent ne voit pas les photos
+	able := q.Agent && !isAway(ctx) && s.Agent != nil && len(q.Images) == 0 // l'agent ne voit pas les photos
 	if able && orders.MatchString(q.Content) {
 		return true
 	}
