@@ -56,7 +56,7 @@ const (
 
 var (
 	rule    = regexp.MustCompile(`^\|?[\s:|=*_-]+\|?$`)
-	lead    = regexp.MustCompile(`^(?:#{1,6}|>|[-*+•])\s+(.*)$`)
+	lead    = regexp.MustCompile(`^(?:#{1,6}|>|[-*+•]|\d{1,3}[.)])\s+(.*)$`)
 	link    = regexp.MustCompile(`!?\[([^\]]*)\]\([^)]*\)`)
 	cite    = regexp.MustCompile(`\s?\[\d{1,2}(?:, ?\d{1,2})*\]`) // renvois aux sources
 	address = regexp.MustCompile(`https?://\S+`)

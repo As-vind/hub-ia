@@ -242,7 +242,9 @@ Avec le zip, ce dossier est dans celui du programme : pensez-y avant de supprime
 - « Écouter » lit une réponse en français, phrase par phrase, même pendant qu'elle s'écrit.
 - Le micro écrit ce que vous dictez. L'onde ouvre une conversation à voix haute, en plein écran, avec
   l'auréole de Jarvis 2 : Hub-IA écoute, transcrit après 1,2 s de silence, lit la réponse, puis écoute
-  de nouveau. « Interrompre » ou Échap redonne la parole, « Terminer » ferme. Si Hub-IA veut agir sur
+  de nouveau. Parlez pendant qu'il réfléchit ou qu'il répond : il se tait, abandonne la réponse et écoute
+  la nouvelle consigne ; « stop » ou « attends » l'arrête seulement. « Interrompre » ou Échap font de même,
+  « Terminer » ferme. La réponse s'affiche en entier, la phrase lue en blanc. Si Hub-IA veut agir sur
   le PC, l'accord se donne d'un clic, jamais à la voix. L'auréole demande WebGL 2 ; sans elle, la
   conversation marche quand même.
 - Recherche automatique sur Internet quand la question le demande, avec les sources (voir plus bas).
@@ -362,7 +364,9 @@ modèle déjà chargé compte comme libre, puisqu'il s'arrête avant le suivant.
 - Un seul grand modèle en mémoire à la fois ; voix et embeddings (moins de 3 Go) à côté.
 - Fermer le capot du PC suspend le calcul ; la mise en veille automatique est bloquée.
 - Modèles qui créent des images, des vidéos ou de la musique : non pris en charge.
-- La conversation à voix haute ne coupe pas la lecture quand vous parlez par-dessus : utiliser « Interrompre ».
+- Couper Hub-IA à la voix : une télévision ou une autre personne peut aussi l'interrompre. Il retire sa propre voix
+  du micro, mais avec des haut-parleurs très forts il faut parler plus fort que lui, mettre un casque ou cliquer sur
+  « Interrompre ». Quand la lecture passe par une voix de Windows, seul le bouton la coupe.
 - Les vitesses affichées sont des estimations tant qu'aucune mesure n'a été faite.
 
 ## Construire et tester
