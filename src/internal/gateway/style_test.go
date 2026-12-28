@@ -94,3 +94,33 @@ func TestPromptOnce(t *testing.T) {
 		t.Error(all)
 	}
 }
+
+func TestDevelops(t *testing.T) {
+	for _, c := range []struct {
+		text, length string
+		want         bool
+	}{
+		{"justement il faut que tu me donnes les guerres en cours et ceux qui se passent cette nuit", "", true},
+		{"Peux-tu me donner des infos du jour ?", "", true},
+		{"Quelles sont les actualités ?", "normal", true},
+		{"Explique-moi l’inflation", "", true},
+		{"Décris la situation au Soudan", "", true},
+		{"Quelles sont les actualités ?", "short", false},
+		{"Les actualités en deux phrases", "", false},
+		{"Bonjour, comment ça va ?", "", false},
+		{"Bonjour, comment ça va ?", "long", false},
+		{"Quelle est la capitale du Pérou ?", "", false},
+		{"Quelle est la capitale du Pérou ?", "long", true},
+		{"Traduis : pourquoi pas demain", "", false},
+		{"Écris un poème sur la guerre", "", false},
+	} {
+		if got := develops(&chat.Message{Content: c.text, Length: c.length}); got != c.want {
+			t.Errorf("%q (%s) : %v", c.text, c.length, got)
+		}
+	}
+	for _, w := range []string{wish(&chat.Message{Content: "les infos du jour", Voice: true}), wish(&chat.Message{Content: "quelle heure est-il", Voice: true})} {
+		if !strings.Contains(w, "écoutée") {
+			t.Error(w)
+		}
+	}
+}

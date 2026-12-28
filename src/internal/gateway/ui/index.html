@@ -43,8 +43,8 @@
         <select id="reflect" aria-label="Réflexion avant de répondre" title="Automatique : le modèle ne réfléchit longuement que si la question paraît difficile">
           <option value="auto">Réflexion auto</option><option value="always">Toujours réfléchir</option><option value="never">Sans réflexion</option>
         </select>
-        <select id="length" aria-label="Longueur des réponses" title="Court : phrases directes, tous les détails importants. Réglage propre à chaque conversation.">
-          <option value="">Court</option><option value="normal">Normal</option><option value="long">Détaillé</option>
+        <select id="length" aria-label="Longueur des réponses" title="Normal : direct pour une question simple, développé pour une actualité ou une explication. Réglage propre à chaque conversation.">
+          <option value="short">Court</option><option value="" selected>Normal</option><option value="long">Détaillé</option>
         </select>
         <button type="button" id="opts" aria-expanded="false" aria-controls="options">Options</button>
         <div id="options" role="group" aria-label="Options" hidden>

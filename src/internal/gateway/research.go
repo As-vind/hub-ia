@@ -74,6 +74,10 @@ var (
 	recent = regexp.MustCompile(`(?i)\b(?:aujourd'hui|aujourd’hui|actuel\w*|actualit\w+|en ce moment|cette semaine|ce mois|cette ann[ée]e|hier|demain|m[ée]t[ée]o|derni[eè]re?s? (?:version|nouvelle|match|r[ée]sultat|film|album|mod[eè]le)\w*|prix d\w*|co[uû]te\w*|horaires?|(?:qui est|quel est) (?:le|la|l'|l’) ?(?:pr[ée]sident|premi[eè]r|maire|pape|pdg|roi|entra[iî]neur)\w*|cours d\w*|latest|today|news|weather|20(?:2[6-9]|[3-9]\d))\b`)
 )
 
+// news : l'actualité se cherche toujours, même quand le modèle croit la connaître. Il inventerait.
+// Comparé à la question sans accent ni majuscule.
+var news = regexp.MustCompile(`\b(?:actualites?|actus?|(?:infos?|informations?|nouvelles|evenements?) (?:du (?:jour|moment|monde)|d'aujourd'hui|recentes?)|dernieres? (?:infos?|informations|nouvelles)|(?:guerres?|conflits?)\b.{0,30}\b(?:en cours|actuel\w*|en ce moment)|(?:que|qui) se passe\w*\b.{0,30}\b(?:cette nuit|aujourd'hui|en ce moment|dans le monde)|(?:latest|today's) news)\b`)
+
 func day(t time.Time) string {
 	return fmt.Sprintf("%d %s %d", t.Day(), months[t.Month()-1], t.Year())
 }
@@ -87,7 +91,7 @@ func queryFrom(line, question string) string {
 			return short(q, 200)
 		}
 	}
-	if asked.MatchString(question) || !no.MatchString(line) && recent.MatchString(question) {
+	if asked.MatchString(question) || news.MatchString(plain.Replace(strings.ToLower(strings.ReplaceAll(question, "’", "'")))) || !no.MatchString(line) && recent.MatchString(question) {
 		return short(strings.Join(strings.Fields(question), " "), 200)
 	}
 	return ""
@@ -129,6 +133,12 @@ func (s *Server) research(ctx context.Context, id, model string, run func(*call)
 			size, pages = 16000, 6
 		}
 		if m.Context > 0 { // au plus un tiers du contexte
+			size = min(size, int(m.Context))
+		}
+	}
+	if !slow && develops(&q) { // des extraits trop courts ne donnent que des titres
+		size, pages = max(size, 7000), max(pages, 5)
+		if m := s.Reg.Get(model); m != nil && m.Context > 0 {
 			size = min(size, int(m.Context))
 		}
 	}
@@ -216,6 +226,6 @@ func findings(a chat.Message) string {
 		}
 		b.WriteString("\n" + s.Text + "\n")
 	}
-	b.WriteString("\n[Fin des pages. Réponds à la question, dans sa langue, avec après chaque fait le numéro de sa page, comme [1].]")
+	b.WriteString("\n[Fin des pages. Réponds à la question avec tes propres mots, dans la langue de la question, sans recopier ni traduire les pages une à une, avec après chaque fait le numéro de sa page, comme [1].]")
 	return b.String()
 }

@@ -65,6 +65,7 @@ type sendRequest struct {
 	Think   bool        `json:"think"`
 	Reflect string      `json:"reflect"`
 	Length  string      `json:"length"`
+	Voice   bool        `json:"voice"`  // la réponse sera écoutée
 	Online  bool        `json:"online"` // le modèle peut chercher sur Internet s'il en a besoin
 	Agent   bool        `json:"agent"`  // le modèle peut agir sur ce PC si la question le demande
 }
@@ -91,7 +92,7 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	msg := &chat.Message{Role: "user", Content: q.Text, Files: q.Files, Think: q.Think, Reflect: q.Reflect, Length: q.Length, Online: q.Online, Agent: q.Agent}
+	msg := &chat.Message{Role: "user", Content: q.Text, Files: q.Files, Think: q.Think, Reflect: q.Reflect, Length: q.Length, Voice: q.Voice, Online: q.Online, Agent: q.Agent}
 	for _, img := range q.Images {
 		_, data, _ := strings.Cut(img, ";base64,")
 		b, err := base64.StdEncoding.DecodeString(data)
@@ -298,7 +299,7 @@ func (s *Server) answer(ctx context.Context, id, model string, resume bool) {
 		return
 	}
 
-	v := view{keep: 1 << 30, room: fileRoom, vision: vision, resume: resume}
+	v := view{keep: 1 << 30, room: fileRoom, vision: vision, resume: resume, model: strings.TrimPrefix(model, engine.OllamaPrefix)}
 	speed, window := 0.0, uint64(0)
 	if m := s.Reg.Get(model); m != nil {
 		window = m.Context
@@ -325,15 +326,23 @@ func (s *Server) answer(ctx context.Context, id, model string, resume bool) {
 		v.drop = older(c.Messages, v.drop, v.room, int(window))
 		v.past = int(window) / 2
 	}
+	switched := false
 	if c, _, e := s.Chats.Get(id); e == nil {
-		if v.drop = min(c.Covered, len(c.Messages)-2) / 2 * 2; v.drop > 0 {
+		n := len(c.Messages)
+		// Un autre modèle a sa propre mémoire : ce que l'ancien ne relisait plus peut y tenir.
+		switched = n >= 4 && c.Messages[n-3].Model != "" && c.Messages[n-3].Model != model
+		if v.drop = min(c.Covered, n-2) / 2 * 2; switched {
+			v.drop = 0
+		}
+		if v.drop > 0 {
 			v.past = int(window) / 2
 		}
-		if n := len(c.Messages); !resume && n >= 4 && uint64(c.Messages[n-3].Used)*100 > window*75 {
+		if !resume && n >= 4 {
 			// Plus assez de place pour une vraie réponse : mieux vaut s'en occuper avant qu'être coupé au milieu.
-			for uint64(c.Messages[n-3].Used)*100 > window*75 && grow() {
+			need := uint64(expected(c.Messages, v.room, switched))
+			for need*100 > window*75 && grow() {
 			}
-			if uint64(c.Messages[n-3].Used)*100 > window*75 {
+			if need*100 > window*75 {
 				shrink(c)
 			}
 		}
@@ -371,7 +380,7 @@ func (s *Server) answer(ctx context.Context, id, model string, resume bool) {
 		once, stop := context.WithCancel(ctx)
 		run := &call{s: s, name: model, body: map[string]any{"messages": msgs,
 			"chat_template_kwargs": map[string]any{"enable_thinking": thinks(question(c.Messages), speed)}}}
-		run.loaded, run.progress = started, reading
+		run.loaded, run.progress = func(p *engine.Proc) { started(p); s.served(id, model, p) }, reading
 		res, err = run.run(once, func(d delta) {
 			n++
 			now := time.Now()
@@ -442,7 +451,10 @@ func (s *Server) answer(ctx context.Context, id, model string, resume bool) {
 	default:
 		close(loaded)
 	}
-	if err == nil && v.drop > 0 {
+	if res != nil && res.model != "" {
+		slog.Info("réponse finie", "conversation", id, "demandé", model, "déclaré par le moteur", res.model, "tokens", res.tokens, "fin", res.reason)
+	}
+	if err == nil && (v.drop > 0 || switched) {
 		s.Chats.Cover(id, v.drop) // mêmes derniers messages au tour suivant : ils ne seront pas relus
 	}
 	up(func(m *chat.Message) {
@@ -470,6 +482,36 @@ func (s *Server) answer(ctx context.Context, id, model string, resume bool) {
 	})
 }
 
+// served inscrit sur la réponse le modèle du moteur qui l'écrit, et non celui qui était demandé.
+func (s *Server) served(id, asked string, p *engine.Proc) {
+	s.Chats.Update(id, func(m *chat.Message) { m.Model, m.Engine = p.ModelID, p.Engine })
+	slog.Info("réponse", "conversation", id, "demandé", asked, "servi par", p.ModelID, "moteur", p.Engine, "réglage", p.Profile)
+}
+
+// expected estime les tokens que prendra la prochaine demande, à trois octets par token.
+// Après un changement de modèle, le compte de l'ancien ne vaut plus : tout est réestimé.
+func expected(ms []chat.Message, room int, switched bool) int {
+	n := len(ms)
+	size := func(m chat.Message) (b int) {
+		b = len(m.Content)
+		for _, f := range m.Files {
+			b += min(len(f.Text), room)
+		}
+		for _, f := range m.Sources {
+			b += len(f.Text)
+		}
+		return
+	}
+	bytes := size(ms[n-2]) + size(ms[n-1])
+	if !switched && ms[n-3].Used > 0 {
+		return ms[n-3].Used + bytes/3
+	}
+	for _, m := range ms[:n-2] {
+		bytes += size(m)
+	}
+	return bytes / 3
+}
+
 // question rend le dernier message de la personne.
 func question(ms []chat.Message) *chat.Message {
 	for i := range slices.Backward(ms) {
@@ -491,6 +533,7 @@ type view struct {
 	synthesis string
 	vision    bool
 	resume    bool
+	model     string // son nom, pour qu'il ne se prenne pas pour celui qui répondait avant
 }
 
 // share : octets lus et octets en tout, pour les fichiers et pour les anciens messages.
@@ -514,6 +557,9 @@ func (s *Server) prompt(ms []chat.Message, v view) (out []any, got share) {
 	ask, before := "", ""
 	if q := question(ms); q != nil {
 		if t := s.opening(q.Length); t != "" {
+			if v.model != "" {
+				t += "\n\nTu es le modèle « " + v.model + " ». Ne le dis que si on te demande quel modèle répond ; les réponses précédentes peuvent venir d'un autre modèle."
+			}
 			out = append(out, map[string]any{"role": "system", "content": t})
 		}
 		ask = q.Content
@@ -574,7 +620,7 @@ func (s *Server) prompt(ms []chat.Message, v view) (out []any, got share) {
 			text = before + "Question : " + text
 		}
 		if m.Role == "user" {
-			text += findings(ms[i+1])
+			text += findings(ms[i+1]) + wish(&ms[i])
 		}
 		if len(m.Images) == 0 {
 			out = append(out, map[string]any{"role": m.Role, "content": text})
