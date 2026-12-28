@@ -34,7 +34,7 @@ import (
 
 // Remplacés à la compilation pour les essais (-ldflags -X).
 var (
-	version   = "2.3.0"
+	version   = "2.4.0"
 	api, site string
 )
 

@@ -1,4 +1,4 @@
-# Hub-IA 2.3
+# Hub-IA 2.4
 
 Un dossier de modèles, un port, le bon moteur. Hub-IA examine le PC (carte graphique,
 RAM, processeur, SSD), lit l'en-tête de chaque modèle et choisit seul où le mettre et avec
@@ -15,12 +15,24 @@ Sans installer :
 1. Décompresser le zip dans un dossier à vous, par exemple `C:\Hub-IA` (pas « Program Files »,
    où Windows interdit d'ajouter des fichiers). llama.cpp, colibrì et Python sont dedans.
 2. Lancer `hub-ia.exe`. Ollama peut rester ouvert : il garde le port 11434, Hub-IA prend le 8888.
-3. Ouvrir http://127.0.0.1:8888/, puis « Modèles », « Adaptés à mon PC ».
+3. La page s'ouvre toute seule (http://127.0.0.1:8888/) : « Modèles », puis « Adaptés à mon PC ».
 
 Avec une carte NVIDIA, Hub-IA télécharge une seule fois son moteur CUDA (750 à 900 Mo, sur la
 page officielle de llama.cpp et de colibrì, contrôlé par empreinte). L'avancement s'affiche dans
 « Mon PC » ; une coupure est reprise. En attendant, et pour toujours avec une carte AMD ou Intel,
 la carte passe par Vulkan, déjà dans le zip.
+
+### Ouvrir, quitter, lire le journal
+
+Hub-IA tourne sans fenêtre. Son icône est près de l'horloge de Windows, parfois derrière la petite flèche :
+
+- un clic ouvre la page ; un clic droit propose aussi « Voir le journal » et « Quitter Hub-IA » ;
+- fermer la page ou le navigateur n'arrête rien : une réponse ou un téléchargement en cours continue ;
+- « Quitter Hub-IA », ici ou dans « Mon PC », arrête aussi les moteurs et rend la mémoire ;
+- pour le rouvrir : menu Démarrer, « Hub-IA ». S'il tourne déjà, la page s'ouvre, sans en lancer un second.
+
+Le journal est dans `hub-ia\data\journal.txt`, dans votre dossier personnel. Au démarrage, au-delà de 5 Mo,
+l'ancien devient `journal-avant.txt`. Dans un terminal, `hub-ia.exe scan` et `hub-ia.exe stop` marchent toujours.
 
 ## Démarrer sous Linux
 
@@ -371,7 +383,8 @@ modèle déjà chargé compte comme libre, puisqu'il s'arrête avant le suivant.
 
 ## Construire et tester
 
-    go build ./cmd/hub-ia
+    go build ./cmd/hub-ia        # sous Windows, garde une console, avec le journal dedans
+    go build -ldflags "-H windowsgui" ./cmd/hub-ia        # la version publiée, sans console
     go test ./...
 
 ## Faire tourner plus gros sur un PC modeste
