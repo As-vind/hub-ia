@@ -58,6 +58,7 @@ type Info struct {
 	FFNBytes        uint64   `json:"ffn_bytes,omitempty"` // blocs FFN denses, déplaçables un par un en RAM
 	MTP             uint64   `json:"mtp,omitempty"`       // couches de prédiction multi-tokens livrées dans le fichier
 	HasChatTemplate bool     `json:"has_chat_template"`
+	Thinks          bool     `json:"thinks,omitempty"` // son gabarit prévoit une phase de réflexion
 	BitNet          bool     `json:"bitnet,omitempty"` // type I2_S (36), propre au fork de bitnet.cpp
 	Files           []string `json:"files"`
 }
@@ -156,11 +157,15 @@ func Open(first string) (*Info, error) {
 	return info, nil
 }
 
+// thinking : les balises que les modèles à réflexion ouvrent avant leur réponse.
+var thinking = regexp.MustCompile(`(?i)enable_thinking|reasoning_content|<\|?think(?:ing)?\|?>|\[THINK\]|<\|channel\|>`)
+
 func (i *Info) fill(kv map[string]any) {
 	i.Arch = str(kv["general.architecture"])
 	i.Name = str(kv["general.name"])
 	i.Tokenizer = str(kv["tokenizer.ggml.model"])
 	i.HasChatTemplate = str(kv["tokenizer.chat_template"]) != ""
+	i.Thinks = thinking.MatchString(str(kv["tokenizer.chat_template"]))
 	if ft, ok := kv["general.file_type"]; ok {
 		i.FileType = fmt.Sprintf("ftype %d", num(ft))
 	}

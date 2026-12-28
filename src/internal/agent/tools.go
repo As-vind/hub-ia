@@ -15,6 +15,7 @@ type Action struct {
 	Dir      string   `json:"dir,omitempty"`   // dossier de travail
 	Warnings []string `json:"warnings,omitempty"`
 	Needs    string   `json:"needs,omitempty"` // outil manquant à installer
+	Risky    bool     `json:"risky,omitempty"` // toujours à confirmer, même en mode auto
 	write    bool     // modifie des fichiers ou une machine
 	read     func() (string, error)
 	do       func() (string, error)
@@ -123,7 +124,7 @@ func (a *Agent) planShell(s Settings, cmd, dir string) (*Action, error) {
 		}
 		work = p
 	}
-	return &Action{Tool: "shell", Title: "Lancer sur ce PC : " + cmd, Argv: shellArgv(cmd), Shell: cmd, Dir: work, Warnings: warn, write: true}, nil
+	return &Action{Tool: "shell", Title: "Lancer sur ce PC : " + cmd, Argv: shellArgv(cmd), Shell: cmd, Dir: work, Warnings: warn, Risky: len(warn) > 0, write: true}, nil
 }
 
 func (a *Agent) planServer(s Settings, name, cmd string) (*Action, error) {
@@ -144,7 +145,7 @@ func (a *Agent) planServer(s Settings, name, cmd string) (*Action, error) {
 		return nil, err
 	}
 	v := *srv
-	act := &Action{Tool: "serveur", Shell: cmd, Warnings: warn, write: true,
+	act := &Action{Tool: "serveur", Shell: cmd, Warnings: warn, Risky: len(warn) > 0, write: true,
 		Title: fmt.Sprintf("Sur %s (%s@%s), lancer : %s", srv.Name, srv.User, srv.Host, cmd)}
 	act.do = func() (string, error) { return a.runSSH(v, cmd) }
 	return act, nil

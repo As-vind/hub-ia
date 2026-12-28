@@ -142,7 +142,7 @@ Le 27B entièrement en RAM fait 1,04 tok/s sur cette machine : le processeur est
 
 ## Réponses courtes, sans perte
 
-Près de la zone de texte : « Court » (par défaut), « Normal » ou « Détaillé », propre à chaque conversation. « Court » raccourcit les formulations et garde faits, chiffres, conditions et avertissements. Les trois réglages évitent politesses, compliments et relances. Il n'y a aucune limite de tokens, donc aucune réponse coupée. Le code et les textes demandés sont donnés en entier.
+Sous la zone de texte : « Court » (par défaut), « Normal » ou « Détaillé », propre à chaque conversation. « Court » raccourcit les formulations et garde faits, chiffres, conditions et avertissements. Les trois réglages évitent politesses, compliments et relances. Il n'y a aucune limite de tokens, donc aucune réponse coupée. Le code et les textes demandés sont donnés en entier.
 
 - « Réflexion auto » : le modèle ne réfléchit longuement que si la question paraît difficile et s'il est assez rapide.
 - Long fichier texte : lecture des passages utiles à la question, avec la part lue affichée et un bouton « Tout lire ». Une question suivante sur une autre partie du fichier va la chercher. Un résumé, une traduction ou une correction lit toujours tout.
@@ -163,7 +163,7 @@ Ces réglages ne touchent pas les applications qui passent par l'API.
 
 ## Mode agent
 
-Activez « Agent » dans la barre de message : le modèle peut alors agir lui-même, lire le résultat et continuer, jusqu'à répondre. Réglages dans la page « Agent ».
+Il n'y a rien à activer. Pour chaque question, le modèle décide en une ligne s'il répond, cherche sur Internet ou agit sur ce PC. Il n'agit que si vous le demandez (« combien de place sur mon disque ? », « scanne mon réseau »), lit le résultat et continue, jusqu'à répondre. « Options », sous la zone de message, coupe ces actions. Réglages dans la page « Agent ».
 
 Ce qu'il peut faire :
 
@@ -178,7 +178,7 @@ Garde-fous, dans le code et non dans le modèle :
 - Une adresse réseau doit figurer dans vos réseaux déclarés, sinon l'agent refuse, même en mode automatique. Cela vaut aussi pour votre IP publique : déclarez-la comme la vôtre.
 - Les fichiers restent dans le dossier de travail choisi.
 - Les secrets reconnus (mots de passe, clés privées, jetons) sont masqués avant d'être lus par le modèle ou enregistrés.
-- Par défaut, chaque action qui change ou contacte quelque chose attend votre clic. Vous pouvez activer l'exécution automatique ; les limites ci-dessus restent actives.
+- Par défaut, chaque action qui change ou contacte quelque chose attend votre clic. Vous pouvez activer l'exécution automatique ; les limites ci-dessus restent actives, et une commande risquée (effacer, installer, télécharger, changer un réglage du système) attend toujours votre clic. Ces commandes sont reconnues à leurs mots : la liste ne peut pas être complète.
 
 La recherche de failles est **locale** : le scanner intégré reconnaît un jeu de failles connues d'après la version, et vous pouvez apporter un advisory (collé ou par son adresse) que l'agent lit puis vérifie sur vos machines.
 
@@ -199,7 +199,7 @@ Tout reste sur le PC : rien de la base n'est envoyé à l'extérieur.
 
 ## Recherche web de l'agent
 
-En mode agent, le modèle peut **chercher sur Internet** (outil « recherche »), **lire une page** (outil « page »), vérifier une information et revenir avec une conclusion. Le PC ne visite pas les pages lui-même : la recherche et la lecture passent par le service, qui ne renvoie que le texte (pas de script, pas d'accès au réseau local par ce biais). Ce que le modèle lit est une **donnée**, jamais un ordre.
+Quand il agit, et si « Internet » est coché dans Options, le modèle peut **chercher sur Internet** (outil « recherche »), **lire une page** (outil « page »), vérifier une information et revenir avec une conclusion. Le PC ne visite pas les pages lui-même : la recherche et la lecture passent par le service, qui ne renvoie que le texte (pas de script, pas d'accès au réseau local par ce biais). Ce que le modèle lit est une **donnée**, jamais un ordre.
 
 ## Vos modèles restent à vous
 
@@ -234,10 +234,15 @@ Avec le zip, ce dossier est dans celui du programme : pensez-y avant de supprime
   seul « Arrêter » l'interrompt. Un autre modèle demandé entre-temps attend son tour.
 - « Réfléchir » laisse le modèle raisonner avant de répondre : plus lent, plus sûr pour un
   calcul ou une analyse difficile.
+- À côté de chaque modèle, à quoi il est bon : « voit les photos », « fait pour programmer », « sait réfléchir », et sa vitesse sur
+  ce PC. Rien n'est affiché que le fichier du modèle ou une mesure ne permette de dire.
 - Photos (modèles avec vision), sons et micro transcrits par whisper.cpp, fichiers texte.
 - « Écouter » lit une réponse en français, phrase par phrase, même pendant qu'elle s'écrit.
-- « Parler » ouvre une conversation à voix haute : Hub-IA écoute, transcrit après 1,2 s de
-  silence, lit la réponse, puis écoute de nouveau. « Interrompre » ou Échap redonne la parole.
+- Le micro écrit ce que vous dictez. L'onde ouvre une conversation à voix haute, en plein écran, avec
+  l'auréole de Jarvis 2 : Hub-IA écoute, transcrit après 1,2 s de silence, lit la réponse, puis écoute
+  de nouveau. « Interrompre » ou Échap redonne la parole, « Terminer » ferme. Si Hub-IA veut agir sur
+  le PC, l'accord se donne d'un clic, jamais à la voix. L'auréole demande WebGL 2 ; sans elle, la
+  conversation marche quand même.
 - Recherche automatique sur Internet quand la question le demande, avec les sources (voir plus bas).
 - Modèles : recherche Hugging Face avec avis avant téléchargement, reprise après coupure.
 - Un `.gguf` ou un dossier safetensors déposé dans la page est retrouvé sur le disque et
@@ -254,8 +259,8 @@ est lue directement ; « cherche sur Internet » force la recherche.
   Parallel s'il échoue. Tous deux limitent le nombre de recherches sans annoncer de chiffre.
 - **Ce qui sort du PC** : les mots cherchés, ou l'adresse à lire. La conversation, les fichiers et
   les photos restent sur le PC. Le modèle choisit les mots d'après la question et l'échange précédent ;
-  s'il n'y arrive pas ou s'il est trop lent (géants lus sur le SSD), le début de la question sert tel quel. Ils sont affichés, et le bouton
-  « Internet » coupe tout. `"web_search": false` le coupe pour de bon.
+  s'il n'y arrive pas ou s'il est trop lent (géants lus sur le SSD), le début de la question sert tel quel. Ils sont affichés, et la case
+  « Internet », dans Options, coupe tout. `"web_search": false` le coupe pour de bon.
 - **Sans connexion**, la réponse se fait avec ce que le modèle sait, et la page le signale.
 - Le PC ne visite pas les pages, il n'en reçoit que le texte. Ce texte est donné au modèle comme
   une information, pas comme une consigne, et ses balises sont neutralisées. Une page peut
@@ -275,7 +280,7 @@ Un modèle de parole GGUF accompagné de son `mmproj`, dans un sous-dossier de `
 ajoute ses voix à la liste (Pocket TTS a été essayé, les autres non).
 
 La dictée demande un téléchargement d'environ 800 Mo au premier usage, puis plus rien. Elle
-comprend deux modèles whisper : le plus sûr, et un plus rapide que « Parler » prend seul si
+comprend deux modèles whisper : le plus sûr, et un plus rapide que la conversation à voix haute prend seul si
 le premier met plus de 5 s sur ce PC.
 
 ## Formats de modèles
@@ -355,7 +360,7 @@ modèle déjà chargé compte comme libre, puisqu'il s'arrête avant le suivant.
 - Un seul grand modèle en mémoire à la fois ; voix et embeddings (moins de 3 Go) à côté.
 - Fermer le capot du PC suspend le calcul ; la mise en veille automatique est bloquée.
 - Modèles qui créent des images, des vidéos ou de la musique : non pris en charge.
-- « Parler » ne coupe pas la lecture quand vous parlez par-dessus : utiliser « Interrompre ».
+- La conversation à voix haute ne coupe pas la lecture quand vous parlez par-dessus : utiliser « Interrompre ».
 - Les vitesses affichées sont des estimations tant qu'aucune mesure n'a été faite.
 
 ## Construire et tester

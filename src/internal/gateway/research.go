@@ -13,16 +13,17 @@ import (
 	"hub-ia/internal/web"
 )
 
-// Le modèle décide lui-même, en une ligne, si la question a besoin d'Internet : n'importe
-// lequel sait répondre, même sans appels d'outils. La consigne est un message système
+// Le modèle décide lui-même, en une ligne, si la question a besoin d'Internet ou d'une action
+// sur ce PC : n'importe lequel sait répondre, même sans appels d'outils. La consigne est un message système
 // toujours identique, que le moteur garde en mémoire : seule la question reste à lire.
 
-const decide = `Tu tries des questions : faut-il chercher sur Internet pour bien répondre ? Aujourd'hui : %s. Demain : %s. Tes connaissances sont anciennes.
+const decide = `Tu tries des questions : faut-il chercher sur Internet, ou agir sur le PC, pour bien répondre ? Aujourd'hui : %s. Demain : %s. Tes connaissances sont anciennes.
 
 Cherche tout ce qui change avec le temps : actualité, météo, prix, horaires, résultats sportifs, versions de logiciels, qui occupe un poste, dernières sorties. Cherche aussi un fait précis ou peu connu.
 Ne cherche pas pour discuter, écrire, traduire, calculer, programmer ou expliquer une notion générale.
+Agis seulement si la personne demande de faire ou de regarder quelque chose sur son PC, son réseau, ses serveurs ou dans ses fichiers.
 
-Réponds par une seule ligne : NON, ou CHERCHER: suivi des mots à chercher, compréhensibles seuls et sans détail privé. N'écris une date que si la question parle d'un jour précis.
+Réponds par une seule ligne : NON, ou AGIR, ou CHERCHER: suivi des mots à chercher, compréhensibles seuls et sans détail privé. N'écris une date que si la question parle d'un jour précis.
 
 Question : Bonjour, comment vas-tu ?
 NON
@@ -36,6 +37,14 @@ Question : Pourquoi la mer est-elle salée ?
 NON
 Question : Il pleut demain à Nice ?
 CHERCHER: météo Nice demain
+Question : Combien de place reste-t-il sur mon disque ?
+AGIR
+Question : Supprime le fichier brouillon.txt de mon bureau
+AGIR
+Question : Comment lancer une commande dans PowerShell ?
+NON
+Question : Quels appareils sont branchés sur mon réseau ?
+AGIR
 Question : Écris une fonction Python qui trie une liste
 NON
 Question : Qui a gagné le Tour de France ?
@@ -55,9 +64,14 @@ func sorting(ms []chat.Message) []any {
 var (
 	wants    = regexp.MustCompile(`(?im)^\W*(?:CHERCHER|SEARCH)\W*:\W*(.+)$`)
 	tomorrow = regexp.MustCompile(`(?i)\b(?:demain|tomorrow)\b`)
-	no       = regexp.MustCompile(`(?i)^\W*(?:NON|NO)\b`)
-	asked    = regexp.MustCompile(`(?i)\b(?:cherch\w*|recherch\w*|regard\w*|trouv\w*|v[ée]rifi\w*|search|look)\b.{0,60}\b(?:internet|le web|en ligne|google|online|the web)\b`)
-	recent   = regexp.MustCompile(`(?i)\b(?:aujourd'hui|aujourd’hui|actuel\w*|actualit\w+|en ce moment|cette semaine|ce mois|cette ann[ée]e|hier|demain|m[ée]t[ée]o|derni[eè]re?s? (?:version|nouvelle|match|r[ée]sultat|film|album|mod[eè]le)\w*|prix d\w*|co[uû]te\w*|horaires?|(?:qui est|quel est) (?:le|la|l'|l’) ?(?:pr[ée]sident|premi[eè]r|maire|pape|pdg|roi|entra[iî]neur)\w*|cours d\w*|latest|today|news|weather|20(?:2[6-9]|[3-9]\d))\b`)
+	acts     = regexp.MustCompile(`(?im)^\W*AGIR\b`)
+	// orders : un ordre sans ambiguïté, qui se passe du tri. « Comment lancer une commande » n'en est pas un.
+	orders = regexp.MustCompile(`(?i)^\W*(?:(?:peux-tu|pouvez-vous|tu peux|vous pouvez|merci de|il faut)\s+(?:lancer|ex[ée]cuter|scanner)|lance[zr]?|ex[ée]cute[zr]?|scanne[zr]?|run)\s.{0,80}?(?:\bcommande|\bpowershell|\bterminal|\bscript|\bping\b|\br[ée]seau|\bserveur|\bports?\b|\d{1,3}(?:\.\d{1,3}){3})`)
+	// howto : la personne veut apprendre à le faire, pas qu'on le fasse. Un petit modèle confond.
+	howto  = regexp.MustCompile(`(?i)^\W*(?:(?:dis|explique|montre)(?:-moi|z-moi)?\s+)?(?:comment\s+(?:(?:on|je|faire|pour|peut|peux|puis-je|peut-on|peux-tu)\s+)*\p{L}+(?:er|ir|re)\b|how (?:to|do i|can i)\b)`)
+	no     = regexp.MustCompile(`(?i)^\W*(?:NON|NO)\b`)
+	asked  = regexp.MustCompile(`(?i)\b(?:cherch\w*|recherch\w*|regard\w*|trouv\w*|v[ée]rifi\w*|search|look)\b.{0,60}\b(?:internet|le web|en ligne|google|online|the web)\b`)
+	recent = regexp.MustCompile(`(?i)\b(?:aujourd'hui|aujourd’hui|actuel\w*|actualit\w+|en ce moment|cette semaine|ce mois|cette ann[ée]e|hier|demain|m[ée]t[ée]o|derni[eè]re?s? (?:version|nouvelle|match|r[ée]sultat|film|album|mod[eè]le)\w*|prix d\w*|co[uû]te\w*|horaires?|(?:qui est|quel est) (?:le|la|l'|l’) ?(?:pr[ée]sident|premi[eè]r|maire|pape|pdg|roi|entra[iî]neur)\w*|cours d\w*|latest|today|news|weather|20(?:2[6-9]|[3-9]\d))\b`)
 )
 
 func day(t time.Time) string {
@@ -87,14 +101,23 @@ func short(s string, n int) string {
 }
 
 // research cherche si besoin et range les pages dans la réponse en cours. Un échec
-// n'arrête jamais la réponse : elle se fait sans Internet, et la page le dit.
-func (s *Server) research(ctx context.Context, id, model string, run func(*call) (*result, error), up func(func(*chat.Message))) {
+// n'arrête jamais la réponse : elle se fait sans Internet, et la page le dit. Il rend vrai
+// quand la question demande d'agir : c'est alors à l'agent de répondre.
+func (s *Server) research(ctx context.Context, id, model string, run func(*call) (*result, error), up func(func(*chat.Message))) (act bool) {
 	c, _, err := s.Chats.Get(id)
 	if err != nil || len(c.Messages) < 2 {
 		return
 	}
 	q := c.Messages[len(c.Messages)-2]
-	if q.Role != "user" || !q.Online || !s.Cfg.WebSearch || strings.TrimSpace(q.Content) == "" {
+	if q.Role != "user" || strings.TrimSpace(q.Content) == "" {
+		return
+	}
+	online := q.Online && s.Cfg.WebSearch
+	able := q.Agent && !isAway(ctx) && s.Agent != nil && len(q.Images) == 0 // l'agent ne voit pas les photos
+	if able && orders.MatchString(q.Content) {
+		return true
+	}
+	if !online && !able {
 		return
 	}
 	size, pages := 3600, 4 // octets lus par le modèle : sans carte graphique, chaque page se paie en attente
@@ -112,7 +135,7 @@ func (s *Server) research(ctx context.Context, id, model string, run func(*call)
 	var list []chat.Source
 	next := chat.Reading
 	urls := web.Addresses(q.Content)
-	if len(urls) > 0 {
+	if online && len(urls) > 0 {
 		next = chat.Queued // le modèle n'a pas encore été demandé
 		up(func(m *chat.Message) { m.Status, m.Query = chat.Searching, strings.Join(urls, " ") })
 		list, err = s.Web.Read(ctx, urls, size*3) // les passages utiles sont triés ensuite
@@ -130,8 +153,14 @@ func (s *Server) research(ctx context.Context, id, model string, run func(*call)
 		if e == nil {
 			said = res.content
 		}
+		if acts.MatchString(said) {
+			if able && !howto.MatchString(q.Content) {
+				return true
+			}
+			said = "NON"
+		}
 		query := queryFrom(said, q.Content)
-		if query == "" {
+		if query == "" || !online {
 			return
 		}
 		if !tomorrow.MatchString(fmt.Sprint(sorting(c.Messages)[1])) { // un petit modèle confond parfois les deux dates données
@@ -160,6 +189,7 @@ func (s *Server) research(ctx context.Context, id, model string, run func(*call)
 			m.WebError = err.Error()
 		}
 	})
+	return
 }
 
 func cutText(s string, n int) string {

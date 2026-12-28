@@ -28,26 +28,32 @@
     <div id="bottom">
       <button id="down" hidden>Revenir en bas</button>
       <p id="note" class="err" role="alert" hidden></p>
-      <div id="say" hidden><span id="level" aria-hidden="true"><i></i></span><span id="said" role="status"></span><button type="button" id="cut" hidden>Interrompre</button></div>
       <form id="f">
         <div id="att"></div>
         <textarea id="t" rows="1" aria-label="Message" placeholder="Écrivez, ou déposez une photo, un son, un texte, un modèle"></textarea>
         <div class="tools">
-          <button type="button" id="add">Joindre</button>
-          <button type="button" id="mic">Dicter</button>
-          <button type="button" id="talk" aria-pressed="false" title="Vous parlez, Hub-IA répond à voix haute, puis vous écoute de nouveau">Parler</button>
-          <select id="reflect" aria-label="Réflexion avant de répondre" title="Automatique : le modèle ne réfléchit longuement que si la question paraît difficile">
-            <option value="auto">Réflexion auto</option><option value="always">Toujours réfléchir</option><option value="never">Sans réflexion</option>
-          </select>
-          <select id="length" aria-label="Longueur des réponses" title="Court : phrases directes, tous les détails importants. Réglage propre à chaque conversation.">
-            <option value="">Court</option><option value="normal">Normal</option><option value="long">Détaillé</option>
-          </select>
-          <button type="button" id="online" aria-pressed="true" title="Le modèle cherche seul sur Internet quand la question le demande. Seuls les mots cherchés sortent du PC, vers les services gratuits Exa ou Parallel.">Internet</button>
-          <button type="button" id="agent" aria-pressed="false" title="Mode agent : le modèle peut lancer des commandes, examiner votre réseau et vos serveurs. À n'utiliser que sur ce que vous avez le droit de tester.">Agent</button>
-          <select id="model" aria-label="Modèle"></select>
-          <button class="p" id="send">Envoyer</button>
+          <button type="button" id="add" class="round" aria-label="Joindre un fichier" title="Joindre une photo, un son ou un texte"><svg viewBox="0 0 24 24"><path d="m20.5 11.2-8.6 8.6a5.6 5.6 0 0 1-7.9-7.9l8.6-8.6a3.7 3.7 0 0 1 5.3 5.3l-8.6 8.6a1.9 1.9 0 0 1-2.7-2.7l7.9-7.9"/></svg></button>
+          <span class="gap"></span>
+          <button type="button" id="mic" class="round" aria-label="Dicter" title="Dicter : écrit ce que vous dites"><svg viewBox="0 0 24 24"><rect x="9" y="2.8" width="6" height="11.4" rx="3"/><path d="M5.2 11.2a6.8 6.8 0 0 0 13.6 0M12 18v3.2"/></svg><svg viewBox="0 0 24 24" class="halt"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></button>
+          <button type="button" id="talk" class="round" aria-pressed="false" aria-label="Discuter à voix haute" title="Discuter : vous parlez, Hub-IA répond à voix haute"><svg viewBox="0 0 24 24"><path d="M3.5 10v4M7.8 6.8v10.4M12 3.5v17M16.2 6.8v10.4M20.5 10v4"/></svg></button>
+          <button class="round p" id="send" aria-label="Envoyer" title="Envoyer"><svg viewBox="0 0 24 24"><path d="M12 19.5v-15M5.5 11 12 4.5l6.5 6.5"/></svg></button>
         </div>
       </form>
+      <div id="under">
+        <select id="reflect" aria-label="Réflexion avant de répondre" title="Automatique : le modèle ne réfléchit longuement que si la question paraît difficile">
+          <option value="auto">Réflexion auto</option><option value="always">Toujours réfléchir</option><option value="never">Sans réflexion</option>
+        </select>
+        <select id="length" aria-label="Longueur des réponses" title="Court : phrases directes, tous les détails importants. Réglage propre à chaque conversation.">
+          <option value="">Court</option><option value="normal">Normal</option><option value="long">Détaillé</option>
+        </select>
+        <button type="button" id="opts" aria-expanded="false" aria-controls="options">Options</button>
+        <div id="options" role="group" aria-label="Options" hidden>
+          <label id="online-row"><input type="checkbox" role="switch" id="online"><span><b>Internet</b><small>Hub-IA cherche seul quand il lui manque une information ou qu'elle doit être à jour. Seuls les mots cherchés sortent du PC, vers les services gratuits Exa ou Parallel.</small></span></label>
+          <label><input type="checkbox" role="switch" id="acts"><span><b>Actions sur ce PC</b><small>Si vous le demandez, Hub-IA lance des commandes, lit votre dossier de travail ou examine votre réseau.</small></span></label>
+          <button type="button" id="acts-set">Accords, dossier et réseaux autorisés</button>
+        </div>
+        <select id="model" aria-label="Modèle" title="Modèle"></select>
+      </div>
       <input id="file" type="file" multiple hidden>
     </div>
   </section>
@@ -73,13 +79,13 @@
   <section id="v-pc" hidden><div class="page"><h2>Mon PC</h2><div id="upd"></div><div id="pack" hidden></div><div id="pc"></div><h2>Ce qui occupe la mémoire</h2><p class="mut">Plus il reste de RAM libre, plus un gros modèle va vite. Fermer un navigateur ou un jeu rend souvent plusieurs Go.</p><div id="apps"></div><button type="button" id="apps-go">Regarder</button><h2>Lecture à voix haute</h2><p id="vwhy" class="mut"></p><div class="row"><select id="voices" aria-label="Voix"></select><button type="button" id="try">Essayer</button></div><label class="check"><input type="checkbox" id="auto"> Lire chaque réponse à voix haute pendant qu'elle s'écrit</label><h2>Mes préférences</h2><p class="mut">Quelques lignes que chaque modèle lira dans vos conversations. Exemple : « Tutoie-moi. Je débute en Python. » Elles restent sur ce PC.</p><form id="pf"><textarea id="pt" rows="3" maxlength="800" aria-label="Mes préférences"></textarea><button>Enregistrer</button></form><p id="pmsg" role="status"></p><h2>Jeton Hugging Face</h2><p class="mut">Utile seulement pour les modèles dont il faut accepter la licence. Il reste sur ce PC.</p><form id="tk" class="row"><input id="tv" type="password" autocomplete="off" aria-label="Jeton" placeholder="hf_..."><button>Enregistrer</button></form><p id="tmsg" role="status"></p></div></section>
 </main>
 <section id="v-agent" hidden><div class="page">
-  <h2>Mode agent</h2>
-  <p class="mut">Le modèle peut lancer des commandes sur ce PC, examiner votre réseau et vos serveurs, puis lire les résultats et continuer. Le scanner réseau et le SSH sont intégrés : rien à installer. N'activez le mode agent, dans la barre de message, que pour un réseau et des machines que vous avez le droit de tester.</p>
+  <h2>Agent</h2>
+  <p class="mut">Quand vous le demandez, le modèle peut lancer des commandes sur ce PC, examiner votre réseau et vos serveurs, puis lire les résultats et continuer. Le scanner réseau et le SSH sont intégrés : rien à installer. Ne le demandez que pour un réseau et des machines que vous avez le droit de tester. « Options », sous la zone de message, coupe tout cela.</p>
   <p id="atools" class="mut small"></p>
   <h2>Dossier de travail</h2>
   <p class="mut">Le seul dossier où l'agent peut lire et écrire des fichiers.</p>
   <form id="afolder" class="row"><input id="afdir" aria-label="Dossier de travail" placeholder="D:\travail\agent"><button>Enregistrer</button></form>
-  <label class="check"><input type="checkbox" id="aauto"> Exécuter les actions sans me demander à chaque fois. Les limites (adresses déclarées, dossier) restent actives.</label>
+  <label class="check"><input type="checkbox" id="aauto"> Exécuter les actions sans me demander à chaque fois. Une commande risquée (effacer, installer, télécharger, changer un réglage du système) demande toujours votre accord, et les limites (adresses déclarées, dossier) restent actives.</label>
   <h2>Mes réseaux et adresses</h2>
   <p class="mut">Adresses ou plages que vous avez le droit de tester : votre réseau local (ex. 192.168.1.0/24) ou votre IP publique. L'agent refuse toute adresse absente de cette liste. Un scan de votre IP publique depuis la maison voit souvent votre box, pas toute la surface vue d'Internet.</p>
   <div id="azones"></div>
@@ -102,4 +108,15 @@
   <p id="smsg" role="status"></p>
 </div></section>
 <div id="drop" hidden><div>Déposez ici : photo, son, texte ou modèle</div></div>
+<section id="voice" role="dialog" aria-modal="true" aria-label="Conversation à voix haute" hidden>
+  <canvas id="orb" aria-hidden="true"></canvas>
+  <div id="words">
+    <p id="said" role="status"></p>
+    <p id="heard"></p>
+    <p id="spoken"></p>
+    <div id="consent" hidden><p id="wants"></p><div id="risks"></div><div><button type="button" id="deny">Refuser</button><button type="button" id="allow">Autoriser</button></div></div>
+    <div><button type="button" id="cut" hidden>Interrompre</button><button type="button" id="end">Terminer</button></div>
+  </div>
+</section>
+<script src="/ui/voice.js"></script>
 <script src="/ui/app.js"></script>
